@@ -825,3 +825,8 @@
 	- Files: `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/inventory/barcode-print.css`, `frontend/src/components/pos/xprinter-print.css`, `frontend/src/services/barcodeEngine.js`, and focused browser-print tests.
 	- Decisions: Browser labels use the selected physical page size and print one label per page, preserving copy order; the data-driven size dropdown keeps existing sizes and includes 38x25 and 32x18. Receipt print stays scoped to the 58mm/80mm receipt width with automatic height. No Bluetooth printing added.
 	- Validation: Focused barcode browser-print tests pass (2/2); frontend production build passes.
+
+- [x] Printer byte builders for labels and receipts
+	- Files: `frontend/src/services/barcodeEngine.js`, `frontend/src/services/receipt-escpos.cjs`, and `frontend/tests/printer-bytes.test.mjs`.
+	- Decisions: TSPL bytes preserve label batch order with one counted `PRINT n,1` job per item and support 38x25/32x18 mm. Receipt canvas output uses 384/576 dots and ESC/POS `GS v 0` bands of at most 128 rows. No Bluetooth integration added.
+	- Validation: Focused printer byte-builder tests pass (4/4); frontend production build passes.

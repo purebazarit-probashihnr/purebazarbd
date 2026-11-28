@@ -222,6 +222,32 @@ function buildTspl(labels, size) {
   ].join('\r\n')).join('\r\n');
 }
 
+function buildTsplBytes(items, labelType = 'price', sizeKey = DEFAULT_LABEL_SIZE) {
+  const size = getLabelSize(sizeKey);
+  if (!Array.isArray(items) || items.length === 0) throw new Error('Select at least one product to print.');
+  const barX = Math.max(0, Math.round((size.width * 8 - 190) / 2));
+  const jobs = items.map((item) => {
+    const [label] = normalizeLabels([item], labelType);
+    const copies = Number(item.copies ?? 1);
+    return [
+      `SIZE ${size.width} mm,${size.height} mm`,
+      'GAP 2 mm,0 mm',
+      'DIRECTION 1',
+      'CLS',
+      `BARCODE ${barX},${size.barY},"${isValidEan13(label.barcode) ? 'EAN13' : isValidUpcA(label.barcode) ? 'UPCA' : isValidEan8(label.barcode) ? 'EAN8' : '128'}",${size.barH},1,0,2,2,"${label.barcode}"`,
+      `TEXT ${size.x},${size.brandY},"${size.key === '50x30' ? '3' : '0'}",0,1,1,"${BRAND_NAME}"`,
+      `TEXT ${size.x},${size.nameY},"0",0,1,1,"${label.name}"`,
+      ...(label.originalPrice ? [
+        `TEXT ${size.x},${size.origY},"0",0,1,1,"BDT ${label.originalPrice}"`,
+        `BAR ${size.x},${size.origY + 8},${(label.originalPrice.length + 4) * 8},2`,
+      ] : []),
+      ...(label.price ? [`TEXT ${label.originalPrice ? size.priceX : size.x},${size.priceY},"0",0,1,1,"BDT ${label.price}"`] : []),
+      `PRINT ${copies},1`,
+    ].join('\r\n');
+  });
+  return new TextEncoder().encode(jobs.join('\r\n'));
+}
+
 function buildEscPos(labels) {
   const output = [0x1b, 0x40];
   const encoder = new TextEncoder();
@@ -265,6 +291,7 @@ module.exports = {
   DEFAULT_LABEL_SIZE,
   LABEL_SIZES,
   buildBarcodeLabels,
+  buildTsplBytes,
   getLabelPageSize,
   barcodeSourceForEntry,
   getCode128Modules,
