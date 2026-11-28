@@ -199,6 +199,11 @@ function getLabelSize(sizeKey) {
   return size;
 }
 
+function getLabelPageSize(sizeKey) {
+  const { width, height } = getLabelSize(sizeKey);
+  return `${width}mm ${height}mm`;
+}
+
 function buildTspl(labels, size) {
   const barX = Math.max(0, Math.round((size.width * 8 - 190) / 2));
   return labels.map(({ name, barcode, price, originalPrice }) => [
@@ -260,6 +265,7 @@ module.exports = {
   DEFAULT_LABEL_SIZE,
   LABEL_SIZES,
   buildBarcodeLabels,
+  getLabelPageSize,
   barcodeSourceForEntry,
   getCode128Modules,
   getBarcodeModules,

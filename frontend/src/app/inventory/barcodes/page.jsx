@@ -2,15 +2,17 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { toast } from 'sonner';
 import { Badge, Button, Card, Input, Select, Table } from '@/components/ui';
 import BarcodeGraphic from '@/components/inventory/barcode-graphic';
-import { DEFAULT_LABEL_SIZE, LABEL_SIZES, buildBarcodeLabels } from '@/services/barcodeEngine';
+import { DEFAULT_LABEL_SIZE, LABEL_SIZES, buildBarcodeLabels, getLabelPageSize } from '@/services/barcodeEngine';
 import { getUnitOptions } from '@/services/barcodeUnits';
 import { getProducts } from '@/services/inventory';
 import { downloadOutput, printESC } from '@/utils/print-esc';
 import { T } from '@/i18n/language-provider';
 import useToastMessages from '@/hooks/use-toast-messages';
 import CameraBarcodeScanner from '@/components/common/camera-barcode-scanner';
+import '../barcode-print.css';
 
 export default function BarcodesPage() {
   const { token, user, initialized } = useSelector((state) => state.auth);
@@ -124,6 +126,14 @@ export default function BarcodesPage() {
     }
   }
 
+  function printLabels() {
+    if (!generated) return;
+    toast.info(`Sending ${generated.labels.length} labels`);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => window.print());
+    });
+  }
+
   const columns = [
     { key: 'name', label: 'Product' },
     { key: 'barcode', label: 'Barcode' },
@@ -190,12 +200,12 @@ export default function BarcodesPage() {
             <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={sendTsplToPrinter}>Print TSPL (Xprinter)</Button>
             <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={() => exportOutput('escpos')}>Export ESC/POS</Button>
             <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={sendToPrinter}>Print ESC/POS</Button>
-            <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" disabled={!generated} onClick={() => window.print()}>Print preview</Button>
+            <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" disabled={!generated} onClick={printLabels}>Print preview</Button>
           </div>
         </Card>
       </div>
       <Card title="Printable preview" description={`${generated?.labels.length || 0} label${generated?.labels.length === 1 ? '' : 's'} in this batch`}>
-        <style>{`@media print { @page { size: auto; margin: 5mm; } }`}</style>
+        <style>{`@media print { @page { size: ${getLabelPageSize(sizeKey)}; margin: 0; } }`}</style>
         <div className="w-full min-w-0 max-w-full overflow-x-auto print:overflow-visible">
         <div id="label-print-preview" className={`label-grid label-size-${sizeKey}`} style={{ '--label-w': `${LABEL_SIZES[sizeKey].width}mm`, '--label-h': `${LABEL_SIZES[sizeKey].height}mm` }}>
           {generated?.labels.map((label, index) => (

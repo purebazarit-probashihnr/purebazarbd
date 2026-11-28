@@ -23,6 +23,9 @@
   body { background: #fff !important; margin: 0 !important; }
   body * { visibility: hidden !important; }
   #pos-print-area, #pos-print-area * { visibility: visible !important; }
+  body[data-print-mode^='receipt-'] .app-shell,
+  body[data-print-mode^='receipt-'] .workspace,
+  body[data-print-mode^='receipt-'] .page-content { height: 0 !important; min-height: 0 !important; overflow: visible !important; }
   #pos-print-area { left: 0; margin: 0 !important; padding: 0 !important; position: absolute; top: 0; }
   [data-print-mode='receipt-80mm'] #pos-print-area { padding: 0 3mm !important; width: 80mm; }
   [data-print-mode='receipt-58mm'] #pos-print-area { padding: 0 2mm !important; width: 58mm; }

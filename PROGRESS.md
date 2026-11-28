@@ -820,3 +820,8 @@
 	- Files: Frontend-local CommonJS copies of `billEngine` and `piecePricing`; offline POS billing imports updated; frontend tests for module drift and backend import paths.
 	- Decisions: The bill engine and piece-pricing module now exist in both backend and frontend; a drift test compares normalized file contents and tells developers to re-copy changed modules. Frontend source must not import paths containing `/backend/`. Backend originals remain unchanged. No database migration was run.
 	- Validation: Frontend tests pass (69/69); backend Jest passes (53 suites, 413 tests); normal frontend build and frontend-only isolated `npm ci` + production build pass with no backend folder beside the copy. The temporary directory was removed.
+
+- [x] Thermal browser print for 38x25 and 32x18 labels
+	- Files: `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/inventory/barcode-print.css`, `frontend/src/components/pos/xprinter-print.css`, `frontend/src/services/barcodeEngine.js`, and focused browser-print tests.
+	- Decisions: Browser labels use the selected physical page size and print one label per page, preserving copy order; the data-driven size dropdown keeps existing sizes and includes 38x25 and 32x18. Receipt print stays scoped to the 58mm/80mm receipt width with automatic height. No Bluetooth printing added.
+	- Validation: Focused barcode browser-print tests pass (2/2); frontend production build passes.

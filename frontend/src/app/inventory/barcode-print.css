@@ -1,0 +1,21 @@
+@media print {
+  body { background: #fff !important; margin: 0 !important; }
+  body * { visibility: hidden !important; }
+  #label-print-preview, #label-print-preview * { visibility: visible !important; }
+  .app-shell, .workspace, .page-content, .barcode-page { height: 0 !important; min-height: 0 !important; overflow: visible !important; }
+  #label-print-preview { background: #fff; display: block; left: 0; padding: 0; position: absolute; top: 0; width: var(--label-w, 50mm); }
+  #label-print-preview .label-card { border: 0; break-after: page; box-sizing: border-box; gap: 0; height: var(--label-h, 30mm); margin: 0; min-height: 0; overflow: hidden; page-break-after: always; page-break-inside: avoid; padding: 0.5mm; width: var(--label-w, 50mm); }
+  #label-print-preview .label-card:last-child { break-after: auto; page-break-after: auto; }
+  #label-print-preview .barcode-graphic { height: 12mm; }
+  #label-print-preview .label-brand { font-size: 11pt; }
+  #label-print-preview.label-size-38x25 .barcode-graphic { height: 9mm; }
+  #label-print-preview.label-size-38x25 .label-brand { font-size: 8pt; }
+  #label-print-preview.label-size-38x25 .label-name { font-size: 7pt; }
+  #label-print-preview.label-size-38x25 .label-price { font-size: 9pt; }
+  #label-print-preview.label-size-32x18 .barcode-graphic { height: 6mm; }
+  #label-print-preview.label-size-32x18 .label-brand { font-size: 6pt; }
+  #label-print-preview.label-size-32x18 .label-name { font-size: 5.5pt; }
+  #label-print-preview.label-size-32x18 .label-price { font-size: 7pt; }
+  #label-print-preview.label-size-32x18 .label-original-price { font-size: 5.5pt; }
+  #label-print-preview .ui-badge { display: none; }
+}
