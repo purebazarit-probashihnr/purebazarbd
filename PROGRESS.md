@@ -830,3 +830,8 @@
 	- Files: `frontend/src/services/barcodeEngine.js`, `frontend/src/services/receipt-escpos.cjs`, and `frontend/tests/printer-bytes.test.mjs`.
 	- Decisions: TSPL bytes preserve label batch order with one counted `PRINT n,1` job per item and support 38x25/32x18 mm. Receipt canvas output uses 384/576 dots and ESC/POS `GS v 0` bands of at most 128 rows. No Bluetooth integration added.
 	- Validation: Focused printer byte-builder tests pass (4/4); frontend production build passes.
+
+- [x] Web Bluetooth print for BLE printers
+	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/common/bluetooth-print-button.jsx`, barcode and POS invoice print views, and `frontend/tests/web-bluetooth-print.test.mjs`.
+	- Decisions: Secure-context Web Bluetooth discovers the first writable characteristic, remembers the device/characteristic and per-device paper mode, and sends existing TSPL label or ESC/POS receipt bytes in 100-byte chunks with 20-byte fallback and reconnect/resume. A missing write port offers a copyable service report.
+	- Validation: Frontend tests pass (79/79); the requested frontend production build passes.

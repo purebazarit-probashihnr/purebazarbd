@@ -5,13 +5,14 @@ import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import { Badge, Button, Card, Input, Select, Table } from '@/components/ui';
 import BarcodeGraphic from '@/components/inventory/barcode-graphic';
-import { DEFAULT_LABEL_SIZE, LABEL_SIZES, buildBarcodeLabels, getLabelPageSize } from '@/services/barcodeEngine';
+import { DEFAULT_LABEL_SIZE, LABEL_SIZES, buildBarcodeLabels, buildTsplBytes, getLabelPageSize } from '@/services/barcodeEngine';
 import { getUnitOptions } from '@/services/barcodeUnits';
 import { getProducts } from '@/services/inventory';
 import { downloadOutput, printESC } from '@/utils/print-esc';
 import { T } from '@/i18n/language-provider';
 import useToastMessages from '@/hooks/use-toast-messages';
 import CameraBarcodeScanner from '@/components/common/camera-barcode-scanner';
+import BluetoothPrintButton from '@/components/common/bluetooth-print-button';
 import '../barcode-print.css';
 
 export default function BarcodesPage() {
@@ -200,6 +201,11 @@ export default function BarcodesPage() {
             <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={sendTsplToPrinter}>Print TSPL (Xprinter)</Button>
             <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={() => exportOutput('escpos')}>Export ESC/POS</Button>
             <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={sendToPrinter}>Print ESC/POS</Button>
+            <BluetoothPrintButton
+              contentMode="label"
+              disabled={!generated}
+              buildBytes={() => buildTsplBytes(queuedProducts, labelType, sizeKey)}
+            />
             <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" disabled={!generated} onClick={printLabels}>Print preview</Button>
           </div>
         </Card>
