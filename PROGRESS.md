@@ -835,3 +835,8 @@
 	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/common/bluetooth-print-button.jsx`, barcode and POS invoice print views, and `frontend/tests/web-bluetooth-print.test.mjs`.
 	- Decisions: Secure-context Web Bluetooth discovers the first writable characteristic, remembers the device/characteristic and per-device paper mode, and sends existing TSPL label or ESC/POS receipt bytes in 100-byte chunks with 20-byte fallback and reconnect/resume. A missing write port offers a copyable service report.
 	- Validation: Frontend tests pass (79/79); the requested frontend production build passes.
+
+- [x] Connect Bluetooth on print screens
+	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/common/bluetooth-print-button.jsx`, and `frontend/tests/web-bluetooth-print.test.mjs`.
+	- Decisions: Bluetooth has an explicit connect/status flow with saved-device reconnect through `getDevices()` where supported. Connection status follows `gatt.connected` and `gattserverdisconnected`; Bluetooth print asks to connect if needed, while browser and USB print controls remain unchanged.
+	- Validation: Targeted Web Bluetooth tests pass (9/9); frontend production build passes.

@@ -8,17 +8,6 @@ const OPTIONAL_SERVICES = [
 ];
 const DEVICE_ID_KEY = 'purebazar.bluetooth.deviceId';
 const CHARACTERISTIC_UUID_KEY = 'purebazar.bluetooth.characteristicUuid';
-const PAPER_MODE_PREFIX = 'purebazar.bluetooth.paperMode.';
-
-function getPaperMode(deviceId) {
-  const mode = deviceId && globalThis.localStorage.getItem(`${PAPER_MODE_PREFIX}${deviceId}`);
-  return mode === 'label' || mode === 'receipt' ? mode : null;
-}
-
-function setPaperMode(deviceId, mode) {
-  if (!deviceId || !['label', 'receipt'].includes(mode)) return;
-  globalThis.localStorage.setItem(`${PAPER_MODE_PREFIX}${deviceId}`, mode);
-}
 
 function rememberPrinter(deviceId, characteristicUuid) {
   globalThis.localStorage.setItem(DEVICE_ID_KEY, deviceId);
@@ -29,12 +18,19 @@ function getLastPrinterId() {
   return globalThis.localStorage.getItem(DEVICE_ID_KEY);
 }
 
+function getBluetoothStatusText(status, deviceName) {
+  if (status === 'connected') return `Bluetooth printer connected: ${deviceName}`;
+  if (status === 'connecting') return 'Connecting...';
+  if (status === 'lost') return 'Connection lost. Tap Connect Bluetooth to reconnect.';
+  return 'Not connected. Tap Connect Bluetooth.';
+}
+
 function supportsWrite(characteristic) {
   return characteristic.properties.write || characteristic.properties.writeWithoutResponse;
 }
 
 async function discoverWritableCharacteristic(device) {
-  const server = await device.gatt.connect();
+  const server = device.gatt.connected ? device.gatt : await device.gatt.connect();
   const services = await server.getPrimaryServices();
   const report = [];
   let writableCharacteristic = null;
@@ -58,6 +54,71 @@ async function discoverWritableCharacteristic(device) {
   return {
     characteristic: writableCharacteristic,
     report: JSON.stringify({ device: device.name || device.id, services: report }, null, 2),
+  };
+}
+
+function createBluetoothConnectionManager(onStatusChange = () => {}) {
+  let status = 'disconnected';
+  let device = null;
+  let characteristic = null;
+  let hasConnected = false;
+  let disconnectListener = null;
+
+  function setStatus(nextStatus) {
+    status = nextStatus;
+    onStatusChange(status);
+  }
+
+  function watchDevice(nextDevice) {
+    if (device && disconnectListener) {
+      device.removeEventListener('gattserverdisconnected', disconnectListener);
+    }
+    device = nextDevice;
+    disconnectListener = () => {
+      if (device !== nextDevice || nextDevice.gatt.connected) return;
+      characteristic = null;
+      hasConnected = true;
+      setStatus('lost');
+    };
+    device.addEventListener('gattserverdisconnected', disconnectListener);
+  }
+
+  async function establishConnection(nextDevice, reconnecting) {
+    setStatus('connecting');
+    watchDevice(nextDevice);
+    try {
+      const result = await discoverWritableCharacteristic(nextDevice);
+      if (!result.characteristic) throw new Error('The Bluetooth printer does not expose a writable port.');
+      if (!nextDevice.gatt.connected) throw new Error('The Bluetooth printer disconnected before connecting.');
+      characteristic = result.characteristic;
+      rememberPrinter(nextDevice.id, characteristic.uuid);
+      hasConnected = true;
+      setStatus('connected');
+      return { device: nextDevice, characteristic };
+    } catch (error) {
+      characteristic = null;
+      setStatus(reconnecting ? 'lost' : 'disconnected');
+      throw error;
+    }
+  }
+
+  function isConnected() {
+    if (device && characteristic && device.gatt.connected) return true;
+    if (status === 'connected') setStatus(hasConnected ? 'lost' : 'disconnected');
+    return false;
+  }
+
+  return {
+    connect: (nextDevice) => establishConnection(nextDevice, false),
+    reconnect: (nextDevice) => establishConnection(nextDevice, true),
+    getStatus: () => status,
+    getConnection: () => (isConnected() ? { device, characteristic } : null),
+    isConnected,
+    dispose() {
+      if (device && disconnectListener) {
+        device.removeEventListener('gattserverdisconnected', disconnectListener);
+      }
+    },
   };
 }
 
@@ -131,10 +192,10 @@ async function sendBluetoothBytes(device, characteristic, bytes) {
 
 module.exports = {
   OPTIONAL_SERVICES,
+  createBluetoothConnectionManager,
   discoverWritableCharacteristic,
+  getBluetoothStatusText,
   getLastPrinterId,
-  getPaperMode,
   rememberPrinter,
   sendBluetoothBytes,
-  setPaperMode,
 };
