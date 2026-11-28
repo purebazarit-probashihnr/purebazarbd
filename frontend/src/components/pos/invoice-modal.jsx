@@ -6,7 +6,9 @@ import { Modal } from '@/components/ui';
 import { getCode39Runs } from '@/services/code39.cjs';
 import { formatLineQuantity } from '@/services/stock-units.cjs';
 import { paymentMethodLabel } from '@/services/pos-screen-utils.cjs';
+import { buildReceiptEscPosRaster } from '@/services/receipt-escpos.cjs';
 import { T } from '@/i18n/language-provider';
+import BluetoothPrintButton from '@/components/common/bluetooth-print-button';
 import './xprinter-print.css';
 
 const money = (value) => (Math.round((Number(value) + Number.EPSILON) * 100) / 100).toFixed(2);
@@ -165,6 +167,15 @@ export default function InvoiceModal({ receipt, onClose }) {
         </div>
       </div>
       <div className="print-actions flex flex-wrap justify-end gap-2 border-t border-slate-200 px-4 py-3">
+        <BluetoothPrintButton
+          contentMode="receipt"
+          buildBytes={() => buildReceiptEscPosRaster(receipt, width, (canvasWidth, canvasHeight) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvasWidth;
+            canvas.height = canvasHeight;
+            return canvas;
+          }).bytes}
+        />
         <button type="button" onClick={printReceipt} className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-2 text-sm text-white"><Printer size={15} /> <T>{"Print Receipt"}</T></button>
       </div>
     </Modal>

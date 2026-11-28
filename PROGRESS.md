@@ -820,3 +820,23 @@
 	- Files: Frontend-local CommonJS copies of `billEngine` and `piecePricing`; offline POS billing imports updated; frontend tests for module drift and backend import paths.
 	- Decisions: The bill engine and piece-pricing module now exist in both backend and frontend; a drift test compares normalized file contents and tells developers to re-copy changed modules. Frontend source must not import paths containing `/backend/`. Backend originals remain unchanged. No database migration was run.
 	- Validation: Frontend tests pass (69/69); backend Jest passes (53 suites, 413 tests); normal frontend build and frontend-only isolated `npm ci` + production build pass with no backend folder beside the copy. The temporary directory was removed.
+
+- [x] Thermal browser print for 38x25 and 32x18 labels
+	- Files: `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/inventory/barcode-print.css`, `frontend/src/components/pos/xprinter-print.css`, `frontend/src/services/barcodeEngine.js`, and focused browser-print tests.
+	- Decisions: Browser labels use the selected physical page size and print one label per page, preserving copy order; the data-driven size dropdown keeps existing sizes and includes 38x25 and 32x18. Receipt print stays scoped to the 58mm/80mm receipt width with automatic height. No Bluetooth printing added.
+	- Validation: Focused barcode browser-print tests pass (2/2); frontend production build passes.
+
+- [x] Printer byte builders for labels and receipts
+	- Files: `frontend/src/services/barcodeEngine.js`, `frontend/src/services/receipt-escpos.cjs`, and `frontend/tests/printer-bytes.test.mjs`.
+	- Decisions: TSPL bytes preserve label batch order with one counted `PRINT n,1` job per item and support 38x25/32x18 mm. Receipt canvas output uses 384/576 dots and ESC/POS `GS v 0` bands of at most 128 rows. No Bluetooth integration added.
+	- Validation: Focused printer byte-builder tests pass (4/4); frontend production build passes.
+
+- [x] Web Bluetooth print for BLE printers
+	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/common/bluetooth-print-button.jsx`, barcode and POS invoice print views, and `frontend/tests/web-bluetooth-print.test.mjs`.
+	- Decisions: Secure-context Web Bluetooth discovers the first writable characteristic, remembers the device/characteristic and per-device paper mode, and sends existing TSPL label or ESC/POS receipt bytes in 100-byte chunks with 20-byte fallback and reconnect/resume. A missing write port offers a copyable service report.
+	- Validation: Frontend tests pass (79/79); the requested frontend production build passes.
+
+- [x] Connect Bluetooth on print screens
+	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/common/bluetooth-print-button.jsx`, and `frontend/tests/web-bluetooth-print.test.mjs`.
+	- Decisions: Bluetooth has an explicit connect/status flow with saved-device reconnect through `getDevices()` where supported. Connection status follows `gatt.connected` and `gattserverdisconnected`; Bluetooth print asks to connect if needed, while browser and USB print controls remain unchanged.
+	- Validation: Targeted Web Bluetooth tests pass (9/9); frontend production build passes.
