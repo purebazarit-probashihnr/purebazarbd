@@ -139,8 +139,6 @@ export default function InvoiceModal({ receipt, onClose }) {
     window.print();
   }
 
-  const pageSize = `${width} auto`;
-
   return (
     <Modal
       open
@@ -150,7 +148,6 @@ export default function InvoiceModal({ receipt, onClose }) {
       backdropClassName="print:static print:bg-transparent print:p-0"
       className="flex max-h-full w-full max-w-md flex-col rounded-xl bg-white shadow-xl print:max-h-none print:max-w-none print:shadow-none"
     >
-      <style>{`@media print { @page { size: ${pageSize}; margin: 0; } }`}</style>
       <div className="print-actions flex items-center justify-between border-b border-slate-200 px-4 py-3">
         <h2 className="font-semibold text-slate-900">Invoice · {receipt.orderNumber}</h2>
         <button type="button" onClick={onClose} aria-label="Close invoice" className="rounded p-1 hover:bg-slate-100"><X size={18} /></button>

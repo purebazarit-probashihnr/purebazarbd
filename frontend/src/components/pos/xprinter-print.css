@@ -20,8 +20,13 @@
 [data-print-mode='receipt-58mm'] .receipt-logo-img { max-width: 40mm; }
 
 @media print {
+  @page receipt-80mm { size: 80mm auto; margin: 0; }
+  @page receipt-58mm { size: 58mm auto; margin: 0; }
+  body[data-print-mode='receipt-80mm'] { page: receipt-80mm; }
+  body[data-print-mode='receipt-58mm'] { page: receipt-58mm; }
   body { background: #fff !important; margin: 0 !important; }
-  body * { visibility: hidden !important; }
+  body[data-print-mode^='receipt-'] > :not(.modal-backdrop) { display: none !important; }
+  body[data-print-mode^='receipt-'] * { visibility: hidden !important; }
   #pos-print-area, #pos-print-area * { visibility: visible !important; }
   body[data-print-mode^='receipt-'] .app-shell,
   body[data-print-mode^='receipt-'] .workspace,

@@ -840,3 +840,8 @@
 	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/common/bluetooth-print-button.jsx`, and `frontend/tests/web-bluetooth-print.test.mjs`.
 	- Decisions: Bluetooth has an explicit connect/status flow with saved-device reconnect through `getDevices()` where supported. Connection status follows `gatt.connected` and `gattserverdisconnected`; Bluetooth print asks to connect if needed, while browser and USB print controls remain unchanged.
 	- Validation: Targeted Web Bluetooth tests pass (9/9); frontend production build passes.
+
+- [x] Fix receipt browser print CSS
+	- Files: `frontend/src/components/pos/invoice-modal.jsx`, `frontend/src/components/pos/xprinter-print.css`, and `frontend/tests/receipt-print.test.mjs`.
+	- Decisions: Receipt printing selects a named 58mm or 80mm page with zero margins and automatic height; only the receipt is visible, and the 80mm default is preserved.
+	- Validation: Receipt print stylesheet tests pass (2/2); frontend production build passes.
