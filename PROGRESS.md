@@ -869,3 +869,8 @@
 	- Files: Extended vendor overview aggregation/API and location scoping; added a permission-gated, responsive summary with stock, earnings, settlements, outlet breakdown, trend, activity, Bengali translations, supporting indexes, and focused API/e2e/UI translation tests.
 	- Decisions: Sales/returns and vendor earnings use posted ledger/order/return snapshots; statements and payouts remain company-wide; stock-only viewers receive no monetary or payout fields. Read-only only; no accounting writes or database migrations.
 	- Validation: Backend Jest passes (54 suites, 437 tests); frontend tests pass (87 tests); frontend production build and isolated frontend-only `npm ci` + build pass.
+
+- [x] Fix undefined canReadMoney in vendor overview
+	- Files: Declared canReadMoney from the vendors:read permission used by the Vendor Ledger; verified no other undeclared variables in the overview.
+	- Decisions: Money visibility continues to use the existing vendors:read permission; calculations are unchanged.
+	- Validation: Backend vendor tests pass (10 suites, 92 tests); frontend vendor tests pass (14 tests); frontend production build passes.

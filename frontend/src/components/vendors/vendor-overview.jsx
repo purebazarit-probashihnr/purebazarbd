@@ -32,6 +32,7 @@ export default function VendorOverview() {
   const { token, user, initialized } = useSelector((state) => state.auth);
   const permissions = user?.permissions || [];
   const canRead = can(permissions, 'vendors:read');
+  const canReadMoney = can(permissions, 'vendors:read');
   const canView = canViewVendorStock(permissions);
   const { canSelect, locations, loadingLocations, locationError } = useAccountingLocations(
     token,
