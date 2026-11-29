@@ -864,3 +864,8 @@
 	- Files: Settings model/controller/routes, settlement schedule history and job, settings form and bilingual period preview, and focused schedule/API/model tests.
 	- Decisions: Supports 1–4 ordered cutoff days. Super Admin schedule changes are audited with old/new values and activate at the next cutoff under the prior schedule; statements already generated are immutable. Users with settings permissions can save unrelated settings without changing the saved schedule. Legacy settings use the existing schedule behavior; no database migration or statement amount/payout calculation changes.
 	- Validation: Backend tests pass (54 suites, 433 tests); frontend tests pass (86 tests); frontend production build passes, including isolated frontend-only `npm ci` and build. npm ci reports 3 dependency vulnerabilities; no dependency changes were made.
+
+- [x] Vendor transaction summary
+	- Files: Extended vendor overview aggregation/API and location scoping; added a permission-gated, responsive summary with stock, earnings, settlements, outlet breakdown, trend, activity, Bengali translations, supporting indexes, and focused API/e2e/UI translation tests.
+	- Decisions: Sales/returns and vendor earnings use posted ledger/order/return snapshots; statements and payouts remain company-wide; stock-only viewers receive no monetary or payout fields. Read-only only; no accounting writes or database migrations.
+	- Validation: Backend Jest passes (54 suites, 437 tests); frontend tests pass (87 tests); frontend production build and isolated frontend-only `npm ci` + build pass.

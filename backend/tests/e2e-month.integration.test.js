@@ -225,6 +225,33 @@ describe('A full month of PureBazar operations', () => {
     });
     expect(res.status).toBe(200);
     expect(res.body.statement.status).toBe('Paid');
+    const overview = await as(admin).get(
+      `/api/vendors/${ids.vendor}/overview?startDate=${iso(first)}&endDate=${iso(last)}`,
+    );
+    expect(overview.status).toBe(200);
+    expect(overview.body.transactionSummary).toMatchObject({
+      financial: {
+        sales: { units: 6, amount: 590 },
+        returns: { units: 1, amount: 100 },
+        vendorEarnings: 360,
+        netEarnings: 300,
+        paidOut: 300,
+        approvedAwaitingPayment: 0,
+        accruing: 0,
+        balanceDue: 0,
+      },
+    });
+    expect(overview.body.transactionSummary.financial.balanceDue).toBe(
+      overview.body.transactionSummary.financial.approvedAwaitingPayment
+        + overview.body.transactionSummary.financial.accruing,
+    );
+    expect(overview.body.transactionSummary.financial.lastStatement.status).toBe('Paid');
+    const ledger = await as(admin).get(
+      `/api/vendors/${ids.vendor}/ledger?startDate=${iso(first)}&endDate=${iso(last)}`,
+    );
+    expect(ledger.status).toBe(200);
+    expect(overview.body.transactionSummary.financial.vendorEarnings)
+      .toBe(ledger.body.totals.vendorPayable);
     res = await as(admin).patch(`/api/vendors/statements/${statementId}/status`, { status: 'Approved' });
     expect(res.status).toBe(409);
     const paid = await m.VendorStatement.findById(statementId).lean();

@@ -12,6 +12,9 @@ const validateRequest = require('../middlewares/validateRequest');
 
 const router = express.Router();
 const read = [authMiddleware, authorizeMiddleware({ permissions: ['vendors:read'] })];
+const overviewRead = [authMiddleware, authorizeMiddleware({
+  anyPermissions: ['vendors:read', 'products:read', 'stock:read'],
+})];
 const write = [authMiddleware, authorizeMiddleware({ permissions: ['vendors:write'] })];
 const payoutRead = [authMiddleware, authorizeMiddleware({ permissions: ['vendor-payouts:read'] })];
 const payoutWrite = [authMiddleware, authorizeMiddleware({ permissions: ['vendor-payouts:write'] })];
@@ -51,8 +54,9 @@ router.get('/:vendorId/ledger', read, enforceLocationScope.forAccountingRead, [
     .withMessage('endDate must be a valid YYYY-MM-DD date'),
 ], validateRequest, vendorSettlementController.listLedger);
 
-router.get('/:vendorId/overview', read, [
+router.get('/:vendorId/overview', overviewRead, enforceLocationScope.forAccountingRead, [
   param('vendorId').isMongoId().withMessage('A valid vendor ID is required'),
+  query('locationId').optional({ values: 'falsy' }).isMongoId().withMessage('A valid location is required'),
   query('startDate').optional().isISO8601({ strict: true, strictSeparator: true })
     .custom(isDateOnly).withMessage('startDate must be a valid YYYY-MM-DD date'),
   query('endDate').optional().isISO8601({ strict: true, strictSeparator: true })

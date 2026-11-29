@@ -15,5 +15,7 @@ const vendorLedgerSchema = new mongoose.Schema({
 vendorLedgerSchema.index({ vendorId: 1 });
 vendorLedgerSchema.index({ locationId: 1 });
 vendorLedgerSchema.index({ createdAt: 1 });
+vendorLedgerSchema.index({ vendorId: 1, createdAt: 1, entryType: 1 });
+vendorLedgerSchema.index({ vendorId: 1, locationId: 1, createdAt: 1, entryType: 1 });
 
 module.exports = mongoose.models.VendorLedger || mongoose.model('VendorLedger', vendorLedgerSchema);

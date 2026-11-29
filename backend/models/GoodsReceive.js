@@ -43,5 +43,6 @@ goodsReceiveSchema.pre('validate', function validateOwnershipAndLines() {
 
 goodsReceiveSchema.index({ vendorId: 1 });
 goodsReceiveSchema.index({ createdAt: 1 });
+goodsReceiveSchema.index({ vendorId: 1, ownerType: 1, status: 1, createdAt: -1 });
 
 module.exports = mongoose.models.GoodsReceive || mongoose.model('GoodsReceive', goodsReceiveSchema);
