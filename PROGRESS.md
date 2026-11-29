@@ -845,3 +845,8 @@
 	- Files: `frontend/src/components/pos/invoice-modal.jsx`, `frontend/src/components/pos/xprinter-print.css`, and `frontend/tests/receipt-print.test.mjs`.
 	- Decisions: Receipt printing selects a named 58mm or 80mm page with zero margins and automatic height; only the receipt is visible, and the 80mm default is preserved.
 	- Validation: Receipt print stylesheet tests pass (2/2); frontend production build passes.
+
+- [x] Fix blank receipt print
+	- Files: `frontend/src/components/pos/invoice-modal.jsx`, `frontend/src/components/pos/xprinter-print.css`, and `frontend/tests/receipt-print.test.mjs`.
+	- Decisions: Render a separate body-level receipt portal for printing; keep the modal preview intact and print only the visible invoice/barcode container at the selected paper width.
+	- Validation: Receipt print stylesheet tests pass (2/2); frontend production build passes.

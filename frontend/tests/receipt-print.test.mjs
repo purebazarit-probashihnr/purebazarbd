@@ -12,9 +12,13 @@ test('receipt browser print defines matching width and automatic-height pages', 
   assert.match(printCss, /body\[data-print-mode='receipt-80mm'\] \{ page: receipt-80mm; \}/);
 });
 
-test('receipt browser print hides other page content and defaults to 80mm', () => {
-  assert.match(printCss, /body\[data-print-mode\^='receipt-'\] > :not\(\.modal-backdrop\) \{ display: none !important; \}/);
-  assert.match(printCss, /body\[data-print-mode\^='receipt-'\] \* \{ visibility: hidden !important; \}/);
+test('receipt browser print isolates a visible body-level receipt container', () => {
+  assert.match(printCss, /@media print\s*\{/);
+  assert.match(printCss, /body\[data-print-mode\^='receipt-'\] > :not\(#pos-print-area\) \{ display: none !important; \}/);
+  assert.match(printCss, /#pos-print-area \{ display: block !important;[^}]*visibility: visible !important; \}/);
   assert.match(printCss, /#pos-print-area, #pos-print-area \* \{ visibility: visible !important; \}/);
+  assert.match(invoice, /createPortal\([\s\S]*?<div id="pos-print-area">[\s\S]*?<Receipt receipt=\{receipt\} \/>[\s\S]*?document\.body/);
+  assert.match(invoice, /<div>Invoice: \{receipt\.orderNumber\}<\/div>/);
+  assert.match(invoice, /<OrderBarcode value=\{receipt\.orderNumber\} \/>/);
   assert.match(invoice, /useState\('80mm'\)/);
 });
