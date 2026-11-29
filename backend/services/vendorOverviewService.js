@@ -2,6 +2,7 @@ const {
   Location, Product, StockMovement, Vendor, VendorLedger,
 } = require('../models');
 const { unitLabelMap, displayFields } = require('../utils/productDisplay');
+const { getVendorTransactionSummary } = require('./vendorTransactionSummaryService');
 
 const cents = (value) => Math.round((Number(value) + Number.EPSILON) * 100);
 const money = (value) => cents(value || 0) / 100;
@@ -49,9 +50,15 @@ async function stockByProduct(productIds, centralIds, range) {
   return new Map(rows.map((row) => [row._id.toString(), row]));
 }
 
-async function salesByProduct(vendorId, range) {
+async function salesByProduct(vendorId, range, locationId) {
   const rows = await VendorLedger.aggregate([
-    { $match: { vendorId, ...(range ? { createdAt: range } : {}) } },
+    {
+      $match: {
+        vendorId,
+        ...(range ? { createdAt: range } : {}),
+        ...(locationId ? { locationId } : {}),
+      },
+    },
     {
       $group: {
         _id: '$productId',
@@ -70,7 +77,9 @@ async function salesByProduct(vendorId, range) {
   return new Map(rows.map((row) => [row._id.toString(), row]));
 }
 
-async function getVendorOverview(vendorId, { startDate, endDate } = {}) {
+async function getVendorOverview(vendorId, {
+  startDate, endDate, locationId, includeMoney = true,
+} = {}) {
   const vendor = await Vendor.findById(vendorId).lean();
   if (!vendor) throw statusError('Vendor not found', 404);
   if (startDate && endDate && startDate > endDate) {
@@ -84,7 +93,7 @@ async function getVendorOverview(vendorId, { startDate, endDate } = {}) {
   const centralIds = (await Location.find({ type: 'CENTRAL' }).select('_id').lean()).map((item) => item._id);
   const [stock, sales] = await Promise.all([
     stockByProduct(productIds, centralIds, range),
-    salesByProduct(vendor._id, range),
+    salesByProduct(vendor._id, range, locationId),
   ]);
 
   const rows = products.map((product) => {
@@ -114,6 +123,25 @@ async function getVendorOverview(vendorId, { startDate, endDate } = {}) {
   const sum = (field) => rows.reduce((total, row) => total + row[field], 0);
   const membershipType = vendor.membershipType || (vendor.memberId ? 'Probashi member' : 'Non-member');
   const isNonMember = membershipType === 'Non-member';
+  const transactionSummary = await getVendorTransactionSummary({
+    vendorId: vendor._id,
+    range,
+    locationId,
+    products: rows,
+    includeMoney,
+  });
+  const overviewSummary = {
+    totalProducts: rows.length,
+    totalAvailableStock: qty(sum('currentStock')),
+    totalSoldUnits: qty(sum('soldQty')),
+    ...(includeMoney ? {
+      totalValuation: money(sum('valuation')),
+      totalPayable: money(sum('payable')),
+    } : {}),
+  };
+  const productOutput = includeMoney ? rows : rows.map(({
+    unitPrice, mrp, valuation, payable, ...product
+  }) => product);
 
   return {
     vendor: {
@@ -130,13 +158,11 @@ async function getVendorOverview(vendorId, { startDate, endDate } = {}) {
       status: vendor.status,
     },
     period: { startDate: startDate || null, endDate: endDate || null },
-    products: rows,
-    summary: {
-      totalProducts: rows.length,
-      totalAvailableStock: qty(sum('currentStock')),
-      totalSoldUnits: qty(sum('soldQty')),
-      totalValuation: money(sum('valuation')),
-      totalPayable: money(sum('payable')),
+    products: productOutput,
+    summary: overviewSummary,
+    transactionSummary: {
+      ...transactionSummary,
+      ledgerLocationId: locationId || null,
     },
   };
 }

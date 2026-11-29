@@ -56,6 +56,17 @@ test('every <T> literal in the UI has a Bengali translation', () => {
   assert.deepEqual([...missing], []);
 });
 
+test('vendor transaction summary labels and calculation tooltips have Bengali translations', () => {
+  const file = path.join(srcDir, 'components/vendors/vendor-transaction-summary.jsx');
+  const source = fs.readFileSync(file, 'utf8');
+  const labels = [...source.matchAll(/(?:label|title|description|text|aria-label)="([^"]+)"/g)]
+    .map((match) => match[1]);
+  assert.deepEqual(
+    labels.filter((text) => translate('bn', text) === text),
+    [],
+  );
+});
+
 test('Form A labels and section headings have Bengali translations', () => {
   const formPath = path.join(srcDir, 'components/vendors/vendor-register-form.jsx');
   const source = fs.readFileSync(formPath, 'utf8');

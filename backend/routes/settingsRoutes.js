@@ -6,6 +6,8 @@ const authorizeMiddleware = require('../middlewares/authorizeMiddleware');
 const validateRequest = require('../middlewares/validateRequest');
 
 const router = express.Router();
+const canReadSettings = [authMiddleware, authorizeMiddleware({ permissions: ['settings:read'] })];
+const canWriteSettings = [authMiddleware, authorizeMiddleware({ permissions: ['settings:write'] })];
 const adminOnly = [authMiddleware, authorizeMiddleware({ roles: ['Super Admin'] })];
 const auditFilters = [
   query('who').optional().isMongoId().withMessage('Who must be a valid user ID'),
@@ -20,8 +22,8 @@ const auditFilters = [
   }),
 ];
 
-router.get('/settings', adminOnly, settingsController.getSettings);
-router.put('/settings', adminOnly, settingsController.updateSettings);
+router.get('/settings', canReadSettings, settingsController.getSettings);
+router.put('/settings', canWriteSettings, settingsController.updateSettings);
 router.get('/audit-logs', adminOnly, auditFilters, validateRequest, settingsController.listAuditLogs);
 
 module.exports = router;

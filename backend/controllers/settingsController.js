@@ -1,6 +1,8 @@
 const Joi = require('joi');
 const { AuditLog, Location, Settings } = require('../models');
 const { resolveAuditNames } = require('../services/auditResolver');
+const { scheduleHistoryWithChange } = require('../services/vendorSettlementSchedule');
+const { isSuperAdmin } = require('../utils/locationScope');
 const paymentMethods = ['Cash', 'Bank', 'bKash', 'Nagad', 'Card', 'Wallet'];
 const vendorPayoutMethods = ['Cash', 'Bank', 'bKash', 'Nagad'];
 const settingsInputSchema = Joi.object({
@@ -31,8 +33,14 @@ const settingsInputSchema = Joi.object({
     effectiveFrom: Joi.date().iso().required(),
   }).unknown(false)).unique('version'),
   probashiStatus: Joi.string().valid('NotConfigured', 'Active', 'Inactive'),
-  vendorSettlementCyclePerMonth: Joi.number().integer().valid(1, 2),
-  vendorPayoutCutoffDates: Joi.array().items(Joi.number().integer().min(1).max(31)).unique(),
+  vendorSettlementCyclePerMonth: Joi.number().integer().valid(1, 2, 3, 4),
+  vendorPayoutCutoffDates: Joi.array().items(Joi.number().integer().min(1).max(31)).unique().custom((dates, helpers) => (
+    dates.some((date, index) => index > 0 && date <= dates[index - 1])
+      ? helpers.error('array.order')
+      : dates
+  )).messages({
+    'array.order': 'Vendor payout cut-off dates must be in strictly increasing order',
+  }),
   enabledVendorPayoutMethods: Joi.array().items(Joi.string().valid(...vendorPayoutMethods)).unique(),
   commissionEnabled: Joi.boolean(),
   vendorWalletPayoutEnabled: Joi.boolean(),
@@ -61,6 +69,7 @@ function settingsResponse(settings) {
   if (result.allowWalletPaymentOffline == null) result.allowWalletPaymentOffline = false;
   if (result.maximumOfflineWalletAmountPerBill == null) result.maximumOfflineWalletAmountPerBill = 2000;
   delete result.offlineNumberCounters;
+  delete result.vendorSettlementScheduleHistory;
   delete result.singleton;
   return result;
 }
@@ -119,10 +128,34 @@ async function updateSettings(req, res, next) {
       }
     }
 
-    const cycle = value.vendorSettlementCyclePerMonth ?? current?.vendorSettlementCyclePerMonth ?? 1;
-    const cutoffDates = value.vendorPayoutCutoffDates ?? current?.vendorPayoutCutoffDates ?? [];
+    const oldCycle = current?.vendorSettlementCyclePerMonth ?? 1;
+    const oldCutoffDates = current?.vendorPayoutCutoffDates || [];
+    const cycle = value.vendorSettlementCyclePerMonth ?? oldCycle;
+    const cutoffDates = value.vendorPayoutCutoffDates ?? oldCutoffDates;
+    const scheduleChanged = cycle !== oldCycle
+      || cutoffDates.length !== oldCutoffDates.length
+      || cutoffDates.some((date, index) => date !== oldCutoffDates[index]);
     if (cutoffDates.length && cutoffDates.length !== cycle) {
       throw statusError('The number of cut-off dates must match the settlement cycle', 400);
+    }
+    if (scheduleChanged && cutoffDates.length !== cycle) {
+      throw statusError('Enter one cut-off date for each settlement cycle', 400);
+    }
+
+    if (!isSuperAdmin(req.user) && scheduleChanged) {
+      throw statusError('Only Super Admin can change the vendor settlement schedule', 403);
+    }
+
+    if (!isSuperAdmin(req.user)) {
+      delete value.vendorSettlementCyclePerMonth;
+      delete value.vendorPayoutCutoffDates;
+    } else if (scheduleChanged) {
+      value.vendorSettlementScheduleHistory = scheduleHistoryWithChange(
+        current?.vendorSettlementScheduleHistory || [],
+        { cyclePerMonth: oldCycle, cutoffDates: oldCutoffDates },
+        { cyclePerMonth: cycle, cutoffDates },
+        new Date(),
+      );
     }
 
     const before = current ? settingsResponse(current) : null;
@@ -143,6 +176,37 @@ async function updateSettings(req, res, next) {
       metadata: { changedFields: Object.keys(value) },
       ipAddress: req.ip,
     });
+    if (isSuperAdmin(req.user) && scheduleChanged) {
+      const history = settings.vendorSettlementScheduleHistory || [];
+      const latestSchedule = history[history.length - 1];
+      await AuditLog.create({
+        actorId: req.user._id,
+        action: 'UPDATE',
+        entity: 'VendorSettlementSchedule',
+        entityId: settings._id,
+        before: {
+          vendorSettlementCyclePerMonth: oldCycle,
+          vendorPayoutCutoffDates: oldCutoffDates,
+        },
+        after: {
+          vendorSettlementCyclePerMonth: cycle,
+          vendorPayoutCutoffDates: cutoffDates,
+        },
+        metadata: {
+          changedFields: [
+            ...(cycle !== oldCycle ? ['vendorSettlementCyclePerMonth'] : []),
+            ...(
+              cutoffDates.length !== oldCutoffDates.length
+              || cutoffDates.some((date, index) => date !== oldCutoffDates[index])
+                ? ['vendorPayoutCutoffDates']
+                : []
+            ),
+          ],
+          effectiveFrom: latestSchedule?.effectiveFrom || null,
+        },
+        ipAddress: req.ip,
+      });
+    }
     return res.json({ success: true, settings: after });
   } catch (error) {
     return next(error);

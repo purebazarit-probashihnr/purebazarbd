@@ -31,5 +31,6 @@ stockMovementSchema.pre('validate', function validateMovementDirection() {
 });
 
 stockMovementSchema.index({ createdAt: 1 });
+stockMovementSchema.index({ productId: 1, createdAt: 1 });
 
 module.exports = mongoose.models.StockMovement || mongoose.model('StockMovement', stockMovementSchema);

@@ -74,6 +74,11 @@ export default function VendorLedgerPage() {
   );
 
   useEffect(() => {
+    const requestedVendorId = new URLSearchParams(window.location.search).get('vendorId');
+    if (requestedVendorId) setVendorId(requestedVendorId);
+  }, []);
+
+  useEffect(() => {
     if (!token || !canRead) return undefined;
     let active = true;
     setLoadingVendors(true);

@@ -29,7 +29,7 @@ const settingsSchema = new mongoose.Schema({
   maximumOfflineWalletAmountPerBill: { type: Number, min: 0, default: 2000 },
   offlineNumberCounters: { type: Map, of: Number, default: {} },
   probashiStatus: { type: String, enum: ['NotConfigured', 'Active', 'Inactive'], default: 'NotConfigured' },
-  vendorSettlementCyclePerMonth: { type: Number, enum: [1, 2], default: 1 },
+  vendorSettlementCyclePerMonth: { type: Number, enum: [1, 2, 3, 4], default: 1 },
   vendorPayoutCutoffDates: {
     type: [{ type: Number, min: 1, max: 31, validate: Number.isInteger }],
     default: [],
@@ -38,10 +38,29 @@ const settingsSchema = new mongoose.Schema({
       message: 'Vendor payout cut-off dates must be unique',
     },
   },
+  vendorSettlementScheduleHistory: {
+    type: [{
+      _id: false,
+      cyclePerMonth: { type: Number, enum: [1, 2, 3, 4], required: true },
+      cutoffDates: [{ type: Number, min: 1, max: 31, validate: Number.isInteger }],
+      effectiveFrom: { type: Date },
+    }],
+    default: [],
+  },
   enabledVendorPayoutMethods: { type: [String], enum: ['Cash', 'Bank', 'bKash', 'Nagad'], default: ['Cash', 'Bank', 'bKash', 'Nagad'] },
   commissionEnabled: { type: Boolean, default: false },
   vendorWalletPayoutEnabled: { type: Boolean, default: false },
   outlets: { type: [mongoose.Schema.Types.Mixed], default: [] },
 }, { timestamps: true });
+
+settingsSchema.pre('validate', function validateVendorSettlementSchedule() {
+  const dates = this.vendorPayoutCutoffDates || [];
+  if (dates.some((day, index) => index > 0 && day <= dates[index - 1])) {
+    this.invalidate('vendorPayoutCutoffDates', 'Vendor payout cut-off dates must be in strictly increasing order');
+  }
+  if (dates.length && dates.length !== this.vendorSettlementCyclePerMonth) {
+    this.invalidate('vendorPayoutCutoffDates', 'Vendor payout cut-off dates must match the settlement cycle count');
+  }
+});
 
 module.exports = mongoose.models.Settings || mongoose.model('Settings', settingsSchema);

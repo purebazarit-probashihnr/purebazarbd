@@ -9,7 +9,6 @@ import {
   defaultSettings,
   MethodChoices,
   paymentMethods,
-  payoutMethods,
   settingFields,
   SettingsSection,
   ToggleField,
@@ -26,9 +25,12 @@ import {
   validateOutlets,
 } from '@/components/settings/settings-editors';
 import { T } from '@/i18n/language-provider';
+import VendorSettlementFields from './vendor-settlement-fields';
+import { cutoffDateErrors } from './vendor-settlement-schedule.cjs';
 
 export default function SettingsForm() {
-  const token = useSelector((state) => state.auth.token);
+  const { token, user } = useSelector((state) => state.auth);
+  const isSuperAdmin = user?.role === 'Super Admin';
   const [settings, setSettings] = useState(defaultSettings);
   const [limitRows, setLimitRows] = useState([]);
   const [newTerm, setNewTerm] = useState({ version: '', terms: '', effectiveFrom: '' });
@@ -90,11 +92,11 @@ export default function SettingsForm() {
       setError(limitError);
       return;
     }
-    const cutoffDates = settings.vendorPayoutCutoffDates;
-    if ((cutoffDates.length > 0 && cutoffDates.length !== Number(settings.vendorSettlementCyclePerMonth))
-      || cutoffDates.some((date) => !Number.isInteger(date) || date < 1 || date > 31)
-      || new Set(cutoffDates).size !== cutoffDates.length) {
-      setError('Enter a unique cut-off date for each vendor settlement cycle.');
+    const cutoffDates = settings.vendorPayoutCutoffDates || [];
+    const dateErrors = cutoffDateErrors(settings.vendorSettlementCyclePerMonth, cutoffDates);
+    if (dateErrors.some(Boolean)
+      || (cutoffDates.length > 0 && cutoffDates.length !== Number(settings.vendorSettlementCyclePerMonth))) {
+      setError('Correct the cut-off dates highlighted below.');
       return;
     }
 
@@ -240,36 +242,24 @@ export default function SettingsForm() {
         <ReceiptLayoutEditor value={settings.receiptLayout} onChange={(value) => setField('receiptLayout', value)} />
       </SettingsSection>
 
-      <SettingsSection title="Vendor settlement" description="Set settlement frequency, cut-off dates, terms, and payout options.">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Select label="Settlement cycles per month" value={settings.vendorSettlementCyclePerMonth} onChange={(event) => setField('vendorSettlementCyclePerMonth', Number(event.target.value))}>
-            <option value={1}>1 cycle</option><option value={2}>2 cycles</option>
-          </Select>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {Array.from({ length: Number(settings.vendorSettlementCyclePerMonth) }, (_, index) => (
-              <Input
-                key={index}
-                label={`Cut-off date ${index + 1}`}
-                type="number"
-                min="1"
-                max="31"
-                value={settings.vendorPayoutCutoffDates[index] ?? ''}
-                onChange={(event) => {
-                  const dates = Array.from({ length: Number(settings.vendorSettlementCyclePerMonth) }, (_, dateIndex) => settings.vendorPayoutCutoffDates[dateIndex]);
-                  dates[index] = event.target.value === '' ? '' : Number(event.target.value);
-                  setField('vendorPayoutCutoffDates', dates);
-                }}
-              />
-            ))}
-          </div>
-        </div>
-        <MethodChoices label="Enabled vendor payout methods" methods={payoutMethods} value={settings.enabledVendorPayoutMethods} onChange={(value) => setField('enabledVendorPayoutMethods', value)} />
-        {/*
-        <div className="grid gap-4 sm:grid-cols-2">
-          <ToggleField label="Enable vendor commission" checked={settings.commissionEnabled} onChange={(event) => setField('commissionEnabled', event.target.checked)} />
-          <ToggleField label="Enable vendor wallet payout" checked={settings.vendorWalletPayoutEnabled} onChange={(event) => setField('vendorWalletPayoutEnabled', event.target.checked)} />
-        </div>
-        */}
+      <VendorSettlementFields
+        settings={settings}
+        setField={setField}
+        isSuperAdmin={isSuperAdmin}
+        onCycleCountChange={(count) => {
+          const dates = Array.from(
+            { length: count },
+            (_, index) => settings.vendorPayoutCutoffDates[index] ?? '',
+          );
+          setSettings((current) => ({
+            ...current,
+            vendorSettlementCyclePerMonth: count,
+            vendorPayoutCutoffDates: dates,
+          }));
+          setError('');
+          setNotice('');
+        }}
+      >
         <div className="space-y-3">
           <div>
             <h3 className="text-sm font-semibold text-slate-800"><T>{"Vendor terms versions"}</T></h3>
@@ -288,7 +278,7 @@ export default function SettingsForm() {
           </div>
           <Button type="button" variant="secondary" size="sm" onClick={addVendorTerm}>Append vendor terms</Button>
         </div>
-      </SettingsSection>
+      </VendorSettlementFields>
 
       <SettingsSection title="Integrations and outlets" description="Probashi credentials are intentionally not managed here.">
         <Select label="Probashi status" value={settings.probashiStatus} onChange={(event) => setField('probashiStatus', event.target.value)}>
