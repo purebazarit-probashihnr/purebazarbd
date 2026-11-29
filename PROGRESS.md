@@ -850,3 +850,8 @@
 	- Files: `frontend/src/components/pos/invoice-modal.jsx`, `frontend/src/components/pos/xprinter-print.css`, and `frontend/tests/receipt-print.test.mjs`.
 	- Decisions: Render a separate body-level receipt portal for printing; keep the modal preview intact and print only the visible invoice/barcode container at the selected paper width.
 	- Validation: Receipt print stylesheet tests pass (2/2); frontend production build passes.
+
+- [x] Label landscape print for 38x25
+	- Files: `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/inventory/barcode-print.css`, and `frontend/tests/barcode-print.test.mjs`.
+	- Decisions: Use named landscape print pages for 38x25 and 32x18 labels, enforce one full-size label per page with horizontal text, and show the browser print orientation/paper guidance.
+	- Validation: Focused barcode browser-print tests pass (2/2); frontend production build passes.

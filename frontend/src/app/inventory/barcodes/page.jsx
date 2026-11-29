@@ -5,7 +5,7 @@ import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import { Badge, Button, Card, Input, Select, Table } from '@/components/ui';
 import BarcodeGraphic from '@/components/inventory/barcode-graphic';
-import { DEFAULT_LABEL_SIZE, LABEL_SIZES, buildBarcodeLabels, buildTsplBytes, getLabelPageSize } from '@/services/barcodeEngine';
+import { DEFAULT_LABEL_SIZE, LABEL_SIZES, buildBarcodeLabels, buildTsplBytes } from '@/services/barcodeEngine';
 import { getUnitOptions } from '@/services/barcodeUnits';
 import { getProducts } from '@/services/inventory';
 import { downloadOutput, printESC } from '@/utils/print-esc';
@@ -208,10 +208,10 @@ export default function BarcodesPage() {
             />
             <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" disabled={!generated} onClick={printLabels}>Print preview</Button>
           </div>
+          <p className="mt-2 text-xs text-slate-600">Set Orientation to Landscape and Paper to 38 x 25 mm</p>
         </Card>
       </div>
       <Card title="Printable preview" description={`${generated?.labels.length || 0} label${generated?.labels.length === 1 ? '' : 's'} in this batch`}>
-        <style>{`@media print { @page { size: ${getLabelPageSize(sizeKey)}; margin: 0; } }`}</style>
         <div className="w-full min-w-0 max-w-full overflow-x-auto print:overflow-visible">
         <div id="label-print-preview" className={`label-grid label-size-${sizeKey}`} style={{ '--label-w': `${LABEL_SIZES[sizeKey].width}mm`, '--label-h': `${LABEL_SIZES[sizeKey].height}mm` }}>
           {generated?.labels.map((label, index) => (

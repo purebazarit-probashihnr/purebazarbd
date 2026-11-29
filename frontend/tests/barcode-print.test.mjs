@@ -29,5 +29,8 @@ test('browser page size matches the selected 38x25 and 32x18 labels', () => {
   assert.match(page, /Object\.values\(LABEL_SIZES\)\.map/);
   assert.equal(getLabelPageSize('38x25'), '38mm 25mm');
   assert.equal(getLabelPageSize('32x18'), '32mm 18mm');
-  assert.match(page, /@page \{ size: \$\{getLabelPageSize\(sizeKey\)\}; margin: 0; \}/);
+  assert.match(printCss, /@page label-38x25 \{ size: 38mm 25mm; margin: 0; \}/);
+  assert.match(printCss, /#label-print-preview\.label-size-38x25 \.label-card \{ height: 25mm; width: 38mm; \}/);
+  assert.match(printCss, /writing-mode: horizontal-tb/);
+  assert.match(page, /Set Orientation to Landscape and Paper to 38 x 25 mm/);
 });
