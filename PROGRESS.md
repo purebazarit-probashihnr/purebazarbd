@@ -840,3 +840,23 @@
 	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/common/bluetooth-print-button.jsx`, and `frontend/tests/web-bluetooth-print.test.mjs`.
 	- Decisions: Bluetooth has an explicit connect/status flow with saved-device reconnect through `getDevices()` where supported. Connection status follows `gatt.connected` and `gattserverdisconnected`; Bluetooth print asks to connect if needed, while browser and USB print controls remain unchanged.
 	- Validation: Targeted Web Bluetooth tests pass (9/9); frontend production build passes.
+
+- [x] Fix receipt browser print CSS
+	- Files: `frontend/src/components/pos/invoice-modal.jsx`, `frontend/src/components/pos/xprinter-print.css`, and `frontend/tests/receipt-print.test.mjs`.
+	- Decisions: Receipt printing selects a named 58mm or 80mm page with zero margins and automatic height; only the receipt is visible, and the 80mm default is preserved.
+	- Validation: Receipt print stylesheet tests pass (2/2); frontend production build passes.
+
+- [x] Fix blank receipt print
+	- Files: `frontend/src/components/pos/invoice-modal.jsx`, `frontend/src/components/pos/xprinter-print.css`, and `frontend/tests/receipt-print.test.mjs`.
+	- Decisions: Render a separate body-level receipt portal for printing; keep the modal preview intact and print only the visible invoice/barcode container at the selected paper width.
+	- Validation: Receipt print stylesheet tests pass (2/2); frontend production build passes.
+
+- [x] Label landscape print for 38x25
+	- Files: `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/inventory/barcode-print.css`, and `frontend/tests/barcode-print.test.mjs`.
+	- Decisions: Use named landscape print pages for 38x25 and 32x18 labels, enforce one full-size label per page with horizontal text, and show the browser print orientation/paper guidance.
+	- Validation: Focused barcode browser-print tests pass (2/2); frontend production build passes.
+
+- [x] Two line product name on labels
+	- Files: `frontend/src/services/barcodeEngine.js`, `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/globals.css`, `frontend/src/app/inventory/barcode-print.css`, and `frontend/tests/barcode-print.test.mjs`.
+	- Decisions: Keep full product names for browser labels, clamp names over 40 characters to two word-wrapped lines, reserve fixed name-block height for 38x25 and 32x18 labels, and retain the barcode and price.
+	- Validation: Focused barcode browser-print tests pass (3/3); frontend production build passes.

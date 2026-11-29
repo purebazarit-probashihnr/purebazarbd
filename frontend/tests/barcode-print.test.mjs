@@ -4,9 +4,10 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
-const { LABEL_SIZES, buildBarcodeLabels, getLabelPageSize } = require('../src/services/barcodeEngine.js');
+const { LABEL_SIZES, buildBarcodeLabels, getLabelNameClass, getLabelPageSize } = require('../src/services/barcodeEngine.js');
 const page = readFileSync(new URL('../src/app/inventory/barcodes/page.jsx', import.meta.url), 'utf8');
 const printCss = readFileSync(new URL('../src/app/inventory/barcode-print.css', import.meta.url), 'utf8');
+const globalCss = readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8');
 
 test('browser label pages match total copies and keep batch order', () => {
   const generated = buildBarcodeLabels([
@@ -29,5 +30,24 @@ test('browser page size matches the selected 38x25 and 32x18 labels', () => {
   assert.match(page, /Object\.values\(LABEL_SIZES\)\.map/);
   assert.equal(getLabelPageSize('38x25'), '38mm 25mm');
   assert.equal(getLabelPageSize('32x18'), '32mm 18mm');
-  assert.match(page, /@page \{ size: \$\{getLabelPageSize\(sizeKey\)\}; margin: 0; \}/);
+  assert.match(printCss, /@page label-38x25 \{ size: 38mm 25mm; margin: 0; \}/);
+  assert.match(printCss, /#label-print-preview\.label-size-38x25 \.label-card \{ height: 25mm; width: 38mm; \}/);
+  assert.match(printCss, /writing-mode: horizontal-tb/);
+  assert.match(page, /Set Orientation to Landscape and Paper to 38 x 25 mm/);
+});
+
+test('long browser label names clamp to two lines without changing label dimensions', () => {
+  const longName = 'Organic Herbal Hair Oil (200 ml) with Natural Ingredients';
+  const [longLabel] = buildBarcodeLabels([{ name: longName, barcode: 'PB-LONG', price: 250 }]).labels;
+  const [shortLabel] = buildBarcodeLabels([{ name: 'Hair Oil', barcode: 'PB-SHORT', price: 250 }]).labels;
+
+  assert.ok(longLabel.displayName.length > 40);
+  assert.equal(getLabelNameClass(longLabel.displayName), 'label-name label-name-clamp');
+  assert.equal(getLabelNameClass(shortLabel.displayName), 'label-name');
+  assert.match(page, /getLabelNameClass\(label\.displayName\)/);
+  assert.match(globalCss, /\.label-name-clamp \{[^}]*-webkit-line-clamp: 2;[^}]*line-clamp: 2;/);
+  assert.match(printCss, /label-size-38x25 \.label-name \{[^}]*flex: 0 0 5\.2mm;[^}]*height: 5\.2mm;/);
+  assert.match(printCss, /label-size-32x18 \.label-name \{[^}]*flex: 0 0 4\.2mm;[^}]*height: 4\.2mm;/);
+  assert.match(printCss, /#label-print-preview\.label-size-38x25 \.label-card \{ height: 25mm; width: 38mm; \}/);
+  assert.match(printCss, /#label-print-preview\.label-size-32x18 \.label-card \{ height: 18mm; width: 32mm; \}/);
 });
