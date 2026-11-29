@@ -182,7 +182,7 @@ describe('settings and audit endpoints', () => {
     User.findById.mockReturnValue({
       populate: jest.fn().mockResolvedValue({
         ...admin,
-        roleId: { name: 'Cashier', permissions: ['*'] },
+        roleId: { name: 'Cashier', permissions: ['vendors:read'] },
       }),
     });
     const forbidden = await request(app).get('/api/settings').set(auth);

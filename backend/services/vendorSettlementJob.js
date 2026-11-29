@@ -2,6 +2,7 @@ const {
   AuditLog, Settings, Vendor, VendorStatement,
 } = require('../models');
 const { generateStatement, periodBounds } = require('./vendorSettlementService');
+const { boundaryDatesBetween } = require('./vendorSettlementSchedule');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -9,24 +10,13 @@ function isoDate(date) {
   return date.toISOString().slice(0, 10);
 }
 
-function cutoffInMonth(year, month, day) {
-  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(year, month, Math.min(day, lastDay)));
-}
-
 // Returns the closed period ending the day before today when today is a cut-off date.
-function periodForToday(cutoffDates, now = new Date()) {
+function periodForToday(cutoffDates, now = new Date(), scheduleHistory = []) {
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const candidates = [];
-  [-1, 0].forEach((offset) => {
-    const base = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + offset, 1));
-    cutoffDates.forEach((day) => {
-      candidates.push(cutoffInMonth(base.getUTCFullYear(), base.getUTCMonth(), day));
-    });
-  });
-  const isCutoffToday = candidates.some((date) => date.getTime() === today.getTime());
-  if (!isCutoffToday) return null;
-  const previous = candidates.filter((date) => date < today).sort((a, b) => b - a)[0];
+  const start = new Date(today.getTime() - (62 * DAY_MS));
+  const boundaries = boundaryDatesBetween(start, today, scheduleHistory, { cutoffDates });
+  if (!boundaries.some((date) => date.getTime() === today.getTime())) return null;
+  const previous = boundaries.filter((date) => date < today).sort((a, b) => b - a)[0];
   if (!previous) return null;
   return {
     startDate: isoDate(previous),
@@ -41,7 +31,9 @@ function statementNumber(vendorId, startDate, endDate) {
 async function runSettlementJob(now = new Date()) {
   const settings = await Settings.findOne({ singleton: 'global' }).lean();
   const cutoffDates = settings?.vendorPayoutCutoffDates || [];
-  const period = cutoffDates.length ? periodForToday(cutoffDates, now) : null;
+  const period = cutoffDates.length
+    ? periodForToday(cutoffDates, now, settings?.vendorSettlementScheduleHistory || [])
+    : null;
   if (!period) return { created: 0, skipped: 0, period: null };
 
   const { start, end } = periodBounds(period.startDate, period.endDate);

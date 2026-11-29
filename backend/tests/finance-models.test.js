@@ -81,7 +81,7 @@ describe('Finance and workforce models', () => {
     expect(settings.vendorWalletPayoutEnabled).toBe(false);
   });
 
-  it('limits vendor settlement to one or two cycles with unique cut-off dates', async () => {
+  it('supports up to four vendor settlement cycles with unique ordered cut-off dates', async () => {
     const settings = new models.Settings({
       vendorSettlementCyclePerMonth: 2,
       vendorPayoutCutoffDates: [10, 25],
@@ -89,13 +89,23 @@ describe('Finance and workforce models', () => {
     await settings.validate();
     expect(settings.vendorSettlementCyclePerMonth).toBe(2);
 
-    settings.vendorSettlementCyclePerMonth = 3;
+    settings.vendorSettlementCyclePerMonth = 4;
+    settings.vendorPayoutCutoffDates = [1, 8, 16, 24];
+    await settings.validate();
+    expect(settings.vendorSettlementCyclePerMonth).toBe(4);
+
+    settings.vendorSettlementCyclePerMonth = 5;
     await expect(settings.validate()).rejects.toMatchObject({
       errors: { vendorSettlementCyclePerMonth: expect.any(Object) },
     });
 
     settings.vendorSettlementCyclePerMonth = 2;
     settings.vendorPayoutCutoffDates = [10, 10];
+    await expect(settings.validate()).rejects.toMatchObject({
+      errors: { vendorPayoutCutoffDates: expect.any(Object) },
+    });
+
+    settings.vendorPayoutCutoffDates = [25, 10];
     await expect(settings.validate()).rejects.toMatchObject({
       errors: { vendorPayoutCutoffDates: expect.any(Object) },
     });

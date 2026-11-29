@@ -860,3 +860,7 @@
 	- Files: `frontend/src/services/barcodeEngine.js`, `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/globals.css`, `frontend/src/app/inventory/barcode-print.css`, and `frontend/tests/barcode-print.test.mjs`.
 	- Decisions: Keep full product names for browser labels, clamp names over 40 characters to two word-wrapped lines, reserve fixed name-block height for 38x25 and 32x18 labels, and retain the barcode and price.
 	- Validation: Focused barcode browser-print tests pass (3/3); frontend production build passes.
+- [x] Up to four vendor settlement cycles
+	- Files: Settings model/controller/routes, settlement schedule history and job, settings form and bilingual period preview, and focused schedule/API/model tests.
+	- Decisions: Supports 1–4 ordered cutoff days. Super Admin schedule changes are audited with old/new values and activate at the next cutoff under the prior schedule; statements already generated are immutable. Users with settings permissions can save unrelated settings without changing the saved schedule. Legacy settings use the existing schedule behavior; no database migration or statement amount/payout calculation changes.
+	- Validation: Backend tests pass (54 suites, 433 tests); frontend tests pass (86 tests); frontend production build passes, including isolated frontend-only `npm ci` and build. npm ci reports 3 dependency vulnerabilities; no dependency changes were made.
