@@ -1,3 +1,13 @@
+  #label-print-preview.label-size-38x25 .label-name { flex: 0 0 5.2mm; font-size: 7pt; height: 5.2mm; line-height: 1.05; }
+  #label-print-preview.label-size-32x18 .label-name { flex: 0 0 4.2mm; font-size: 5.5pt; height: 4.2mm; line-height: 1.05; }
+  #label-print-preview.label-size-38x25 .barcode-graphic { height: 9mm; }
+  #label-print-preview.label-size-32x18 .barcode-graphic { height: 6mm; }
+  #label-print-preview.label-size-38x25 .label-brand { font-size: 8pt; }
+  #label-print-preview.label-size-32x18 .label-brand { font-size: 6pt; }
+  #label-print-preview.label-size-38x25 .label-price { font-size: 9pt; }
+  #label-print-preview.label-size-32x18 .label-price { font-size: 7pt; }
+  #label-print-preview.label-size-32x18 .label-original-price { font-size: 5.5pt; }
+
 @media print {
   @page label-38x25 { size: 38mm 25mm; margin: 0; }
   @page label-32x18 { size: 32mm 18mm; margin: 0; }
@@ -17,14 +27,6 @@
   #label-print-preview .label-card:last-child { break-after: auto; page-break-after: auto; }
   #label-print-preview .barcode-graphic { height: 12mm; }
   #label-print-preview .label-brand { font-size: 11pt; }
-  #label-print-preview.label-size-38x25 .barcode-graphic { height: 9mm; }
-  #label-print-preview.label-size-38x25 .label-brand { font-size: 8pt; }
-  #label-print-preview.label-size-38x25 .label-name { font-size: 7pt; }
-  #label-print-preview.label-size-38x25 .label-price { font-size: 9pt; }
-  #label-print-preview.label-size-32x18 .barcode-graphic { height: 6mm; }
-  #label-print-preview.label-size-32x18 .label-brand { font-size: 6pt; }
-  #label-print-preview.label-size-32x18 .label-name { font-size: 5.5pt; }
-  #label-print-preview.label-size-32x18 .label-price { font-size: 7pt; }
-  #label-print-preview.label-size-32x18 .label-original-price { font-size: 5.5pt; }
+  #label-print-preview .label-brand, #label-print-preview .barcode-graphic, #label-print-preview .label-price-row { flex-shrink: 0; }
   #label-print-preview .ui-badge { display: none; }
 }

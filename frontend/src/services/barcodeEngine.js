@@ -129,23 +129,27 @@ function getCode128Modules(value) {
   return modules;
 }
 
-function safeText(value) {
+function safeText(value, maxLength = 40) {
   return String(value || '')
     .replace(/[\r\n\t"]/g, ' ')
     .replace(/[^\x20-\x7E]/g, '?')
-    .slice(0, 40);
+    .slice(0, maxLength);
 }
 
 // Truncates only the product name so the unit suffix always survives the 40-char limit.
 // A custom package size/weight tag (e.g. "5 Kg") replaces the plain unit name.
-function labelName(name, unitName, sizeTag) {
+function labelName(name, unitName, sizeTag, maxLength = 40) {
   const tag = safeText(sizeTag).trim();
   const plainUnit = safeText(unitName).trim();
   // A bare quantity such as "5" gets the selected unit appended ("5 Kg"); a tag with its own unit text is kept as typed.
   const unit = tag && /^[\d.,\s/x×-]+$/i.test(tag) && plainUnit ? `${tag} ${plainUnit}` : tag || plainUnit;
-  if (!unit) return safeText(name);
-  const suffix = ` (${unit})`.slice(0, 20);
-  return `${safeText(name).slice(0, 40 - suffix.length).trimEnd()}${suffix}`;
+  if (!unit) return safeText(name, maxLength);
+  const suffix = ` (${unit})`.slice(0, Math.min(20, maxLength));
+  return `${safeText(name, Math.max(0, maxLength - suffix.length)).trimEnd()}${suffix}`;
+}
+
+function getLabelNameClass(name) {
+  return name.length > 40 ? 'label-name label-name-clamp' : 'label-name';
 }
 
 function formatPrice(value) {
@@ -176,6 +180,7 @@ function normalizeLabels(items, labelType) {
     }
     const label = {
       name: labelName(item.name, unitName, item.packageTag),
+      displayName: labelName(item.name, unitName, item.packageTag, Infinity),
       barcode,
       price,
       originalPrice,
@@ -292,6 +297,7 @@ module.exports = {
   LABEL_SIZES,
   buildBarcodeLabels,
   buildTsplBytes,
+  getLabelNameClass,
   getLabelPageSize,
   barcodeSourceForEntry,
   getCode128Modules,

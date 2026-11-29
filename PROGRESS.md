@@ -855,3 +855,8 @@
 	- Files: `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/inventory/barcode-print.css`, and `frontend/tests/barcode-print.test.mjs`.
 	- Decisions: Use named landscape print pages for 38x25 and 32x18 labels, enforce one full-size label per page with horizontal text, and show the browser print orientation/paper guidance.
 	- Validation: Focused barcode browser-print tests pass (2/2); frontend production build passes.
+
+- [x] Two line product name on labels
+	- Files: `frontend/src/services/barcodeEngine.js`, `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/globals.css`, `frontend/src/app/inventory/barcode-print.css`, and `frontend/tests/barcode-print.test.mjs`.
+	- Decisions: Keep full product names for browser labels, clamp names over 40 characters to two word-wrapped lines, reserve fixed name-block height for 38x25 and 32x18 labels, and retain the barcode and price.
+	- Validation: Focused barcode browser-print tests pass (3/3); frontend production build passes.

@@ -5,7 +5,7 @@ import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import { Badge, Button, Card, Input, Select, Table } from '@/components/ui';
 import BarcodeGraphic from '@/components/inventory/barcode-graphic';
-import { DEFAULT_LABEL_SIZE, LABEL_SIZES, buildBarcodeLabels, buildTsplBytes } from '@/services/barcodeEngine';
+import { DEFAULT_LABEL_SIZE, LABEL_SIZES, buildBarcodeLabels, buildTsplBytes, getLabelNameClass } from '@/services/barcodeEngine';
 import { getUnitOptions } from '@/services/barcodeUnits';
 import { getProducts } from '@/services/inventory';
 import { downloadOutput, printESC } from '@/utils/print-esc';
@@ -217,7 +217,7 @@ export default function BarcodesPage() {
           {generated?.labels.map((label, index) => (
             <article className="label-card" key={`${label.barcode}-${index}`}>
               <strong className="label-brand"><T>{"PureBazar"}</T></strong>
-              <strong className="label-name">{label.name}</strong>
+              <strong className={getLabelNameClass(label.displayName)}>{label.displayName}</strong>
               <BarcodeGraphic value={label.barcode} />
               {labelType === 'price' && (
                 <div className="label-price-row">
