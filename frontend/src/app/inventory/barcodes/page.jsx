@@ -24,10 +24,27 @@ export default function BarcodesPage() {
   const [printAll, setPrintAll] = useState(false);
   const [labelType, setLabelType] = useState('price');
   const [sizeKey, setSizeKey] = useState(DEFAULT_LABEL_SIZE);
+  const [horizontalOffset, setHorizontalOffset] = useState('2');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   useToastMessages({ success: notice, error });
+
+  useEffect(() => {
+    const storedOffset = window.localStorage.getItem('purebazar-label-horizontal-offset-mm');
+    if (storedOffset === null) return;
+    const parsedOffset = Number(storedOffset);
+    if (Number.isFinite(parsedOffset)) setHorizontalOffset(String(Math.min(20, Math.max(-20, parsedOffset))));
+  }, []);
+
+  function updateHorizontalOffset(event) {
+    const nextOffset = event.target.value;
+    setHorizontalOffset(nextOffset);
+    const parsedOffset = Number(nextOffset);
+    if (nextOffset !== '' && Number.isFinite(parsedOffset)) {
+      window.localStorage.setItem('purebazar-label-horizontal-offset-mm', String(Math.min(20, Math.max(-20, parsedOffset))));
+    }
+  }
 
   useEffect(() => {
     if (!initialized) return undefined;
@@ -165,7 +182,7 @@ export default function BarcodesPage() {
           <div className="block w-full min-w-0 overflow-x-auto"><Table columns={columns} rows={visibleProducts} rowKey="id" emptyMessage="No products match your search." /></div>
         </Card>
         <Card className="min-w-0" title="Label batch" description="Add products more than once or adjust the number of copies.">
-          <div className="mb-4 flex w-full min-w-0 max-w-xl flex-col gap-3 sm:grid sm:grid-cols-2">
+          <div className="mb-4 flex w-full min-w-0 max-w-xl flex-col gap-3 sm:grid sm:grid-cols-3">
             <Select className="w-full min-w-0" label="Label format" name="labelType" value={labelType} onChange={(event) => setLabelType(event.target.value)}>
               <option value="price"><T>{"Barcode + price label"}</T></option>
               <option value="barcode"><T>{"Barcode-only label"}</T></option>
@@ -173,6 +190,16 @@ export default function BarcodesPage() {
             <Select className="w-full min-w-0" label="Label size" name="labelSize" value={sizeKey} onChange={(event) => setSizeKey(event.target.value)}>
               {Object.values(LABEL_SIZES).map((size) => <option key={size.key} value={size.key}>{size.label}</option>)}
             </Select>
+            <Input
+              label="Horizontal offset (mm)"
+              name="horizontalOffset"
+              type="number"
+              min="-20"
+              max="20"
+              step="0.1"
+              value={horizontalOffset}
+              onChange={updateHorizontalOffset}
+            />
           </div>
           {queue.length === 0 ? <p className="w-full break-words rounded border border-dashed border-slate-300 p-5 text-center text-sm text-slate-500"><T>{"Add one or more products to create a batch."}</T></p> : (
             <div className="w-full min-w-0 space-y-2">
@@ -213,12 +240,12 @@ export default function BarcodesPage() {
       </div>
       <Card title="Printable preview" description={`${generated?.labels.length || 0} label${generated?.labels.length === 1 ? '' : 's'} in this batch`}>
         <div className="w-full min-w-0 max-w-full overflow-x-auto print:overflow-visible">
-        <div id="label-print-preview" className={`label-grid label-size-${sizeKey}`} style={{ '--label-w': `${LABEL_SIZES[sizeKey].width}mm`, '--label-h': `${LABEL_SIZES[sizeKey].height}mm` }}>
+        <div id="label-print-preview" className={`label-grid label-size-${sizeKey}`} style={{ '--label-w': `${LABEL_SIZES[sizeKey].width}mm`, '--label-h': `${LABEL_SIZES[sizeKey].height}mm`, '--label-offset-x': `${Number.isFinite(Number(horizontalOffset)) ? Math.min(20, Math.max(-20, Number(horizontalOffset))) : 2}mm` }}>
           {generated?.labels.map((label, index) => (
             <article className="label-card" key={`${label.barcode}-${index}`}>
               <strong className="label-brand"><T>{"PureBazar"}</T></strong>
               <strong className={getLabelNameClass(label.displayName)}>{label.displayName}</strong>
-              <BarcodeGraphic value={label.barcode} />
+              <BarcodeGraphic value={label.barcode} sizeKey={sizeKey} />
               {labelType === 'price' && (
                 <div className="label-price-row">
                   {label.originalPrice && <span className="label-original-price" style={{ textDecoration: 'line-through' }}>BDT {label.originalPrice}</span>}

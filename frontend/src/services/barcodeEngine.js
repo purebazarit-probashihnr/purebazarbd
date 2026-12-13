@@ -92,11 +92,7 @@ function getEan8Modules(barcode) {
 }
 
 function getBarcodeModules(value) {
-  const text = String(value || '');
-  if (isValidEan13(text)) return getEan13Modules(text);
-  if (isValidUpcA(text)) return getEan13Modules(`0${text}`);
-  if (isValidEan8(text)) return getEan8Modules(text);
-  return getCode128Modules(text);
+  return getCode128Modules(String(value || ''));
 }
 
 function getEan13Modules(barcode) {
@@ -115,7 +111,19 @@ function getCode128Modules(value) {
   if (!text || !/^[\x20-\x7E]+$/.test(text)) {
     throw new Error('Code 128 requires non-empty printable ASCII text.');
   }
-  const codes = [104, ...Array.from(text, (character) => character.charCodeAt(0) - 32)];
+  let codes;
+  if (/^\d+$/.test(text)) {
+    const pairs = text.length - (text.length % 2);
+    codes = [105];
+    for (let index = 0; index < pairs; index += 2) {
+      codes.push(Number(text.slice(index, index + 2)));
+    }
+    if (pairs !== text.length) {
+      codes.push(100, text.charCodeAt(pairs) - 32);
+    }
+  } else {
+    codes = [104, ...Array.from(text, (character) => character.charCodeAt(0) - 32)];
+  }
   const checksum = codes.reduce((sum, code, index) => sum + (index ? code * index : code), 0) % 103;
   codes.push(checksum, 106);
   const modules = [];
@@ -127,6 +135,17 @@ function getCode128Modules(value) {
     }
   });
   return modules;
+}
+
+function getCode128Layout(value) {
+  const modules = getCode128Modules(value);
+  const quietModules = 8;
+  return {
+    modules,
+    quietModules,
+    totalModules: quietModules * 2 + modules.length,
+    widthMm: (quietModules * 2 + modules.length) * 0.25,
+  };
 }
 
 function safeText(value, maxLength = 40) {
@@ -210,14 +229,14 @@ function getLabelPageSize(sizeKey) {
 }
 
 function buildTspl(labels, size) {
-  const barX = Math.max(0, Math.round((size.width * 8 - 190) / 2));
+  const barX = 16;
   return labels.map(({ name, barcode, price, originalPrice }) => [
     `SIZE ${size.width} mm,${size.height} mm`,
     'GAP 2 mm,0 mm',
     'CLS',
     `TEXT ${size.x},${size.brandY},"${size.key === '50x30' ? '3' : '0'}",0,1,1,"${BRAND_NAME}"`,
     `TEXT ${size.x},${size.nameY},"0",0,1,1,"${name}"`,
-    `BARCODE ${barX},${size.barY},"${isValidEan13(barcode) ? 'EAN13' : isValidUpcA(barcode) ? 'UPCA' : isValidEan8(barcode) ? 'EAN8' : '128'}",${size.barH},1,0,2,2,"${barcode}"`,
+    `BARCODE ${barX},${size.barY},"128",${size.barH},1,0,2,2,"${barcode}"`,
     ...(originalPrice ? [
       `TEXT ${size.x},${size.origY},"0",0,1,1,"BDT ${originalPrice}"`,
       `BAR ${size.x},${size.origY + 8},${(originalPrice.length + 4) * 8},2`,
@@ -230,7 +249,7 @@ function buildTspl(labels, size) {
 function buildTsplBytes(items, labelType = 'price', sizeKey = DEFAULT_LABEL_SIZE) {
   const size = getLabelSize(sizeKey);
   if (!Array.isArray(items) || items.length === 0) throw new Error('Select at least one product to print.');
-  const barX = Math.max(0, Math.round((size.width * 8 - 190) / 2));
+  const barX = 16;
   const jobs = items.map((item) => {
     const [label] = normalizeLabels([item], labelType);
     const copies = Number(item.copies ?? 1);
@@ -239,7 +258,7 @@ function buildTsplBytes(items, labelType = 'price', sizeKey = DEFAULT_LABEL_SIZE
       'GAP 2 mm,0 mm',
       'DIRECTION 1',
       'CLS',
-      `BARCODE ${barX},${size.barY},"${isValidEan13(label.barcode) ? 'EAN13' : isValidUpcA(label.barcode) ? 'UPCA' : isValidEan8(label.barcode) ? 'EAN8' : '128'}",${size.barH},1,0,2,2,"${label.barcode}"`,
+      `BARCODE ${barX},${size.barY},"128",${size.barH},1,0,2,2,"${label.barcode}"`,
       `TEXT ${size.x},${size.brandY},"${size.key === '50x30' ? '3' : '0'}",0,1,1,"${BRAND_NAME}"`,
       `TEXT ${size.x},${size.nameY},"0",0,1,1,"${label.name}"`,
       ...(label.originalPrice ? [
@@ -270,15 +289,7 @@ function buildEscPos(labels) {
     }
     if (price) appendText(`BDT ${price}\n`);
     output.push(0x1d, 0x48, 0x02, 0x1d, 0x77, 0x02, 0x1d, 0x68, 0x50);
-    if (isValidEan13(barcode)) {
-      output.push(0x1d, 0x6b, 0x43, 0x0c, ...encoder.encode(barcode.slice(0, 12)), 0x0a);
-    } else if (isValidUpcA(barcode)) {
-      output.push(0x1d, 0x6b, 0x41, 0x0b, ...encoder.encode(barcode.slice(0, 11)), 0x0a);
-    } else if (isValidEan8(barcode)) {
-      output.push(0x1d, 0x6b, 0x45, 0x07, ...encoder.encode(barcode.slice(0, 7)), 0x0a);
-    } else {
-      output.push(0x1d, 0x6b, 0x49, 0x42, ...encoder.encode(barcode), 0x00);
-    }
+    output.push(0x1d, 0x6b, 0x49, 0x42, ...encoder.encode(barcode), 0x00);
     output.push(0x0a, 0x0a);
     if (index === labels.length - 1) output.push(0x1d, 0x56, 0x00);
   });
@@ -301,6 +312,7 @@ module.exports = {
   getLabelPageSize,
   barcodeSourceForEntry,
   getCode128Modules,
+  getCode128Layout,
   getBarcodeModules,
   getEan8Modules,
   getEan13Modules,
