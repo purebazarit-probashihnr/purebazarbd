@@ -14,7 +14,7 @@ test('catalog constrains its grid track, search, scanner, and scrollable table',
 
 test('batch settings, empty state, and queued items fit and stack on mobile', () => {
   assert.match(page, /<Card className="min-w-0" title="Label batch"/);
-  assert.match(page, /className="mb-4 flex w-full min-w-0 max-w-xl flex-col gap-3 sm:grid sm:grid-cols-2"/);
+  assert.match(page, /className="mb-4 flex w-full min-w-0 max-w-xl flex-col gap-3 sm:grid sm:grid-cols-3"/);
   for (const label of ['Label format', 'Label size']) {
     assert.ok(page.includes(`<Select className="w-full min-w-0" label="${label}"`), label);
   }

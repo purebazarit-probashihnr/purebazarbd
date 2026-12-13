@@ -245,7 +245,7 @@ export default function BarcodesPage() {
             <article className="label-card" key={`${label.barcode}-${index}`}>
               <strong className="label-brand"><T>{"PureBazar"}</T></strong>
               <strong className={getLabelNameClass(label.displayName)}>{label.displayName}</strong>
-              <BarcodeGraphic value={label.barcode} />
+              <BarcodeGraphic value={label.barcode} sizeKey={sizeKey} />
               {labelType === 'price' && (
                 <div className="label-price-row">
                   {label.originalPrice && <span className="label-original-price" style={{ textDecoration: 'line-through' }}>BDT {label.originalPrice}</span>}

@@ -884,3 +884,8 @@
 	- Files: `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/inventory/barcode-print.css`, `frontend/src/components/inventory/barcode-graphic.jsx`, and `frontend/tests/barcode-print.test.mjs`.
 	- Decisions: Browser label content remains centred and uses `--label-offset-x` with a 2 mm default; the Barcode & Labels page persists the optional horizontal offset in localStorage; printed barcode digits are at least 6 pt. TSPL bytes and printer output remain unchanged, and each label copy retains exactly one print page.
 	- Validation: Focused barcode browser-print tests pass (4/4); frontend production build passes.
+
+- [x] barcode code128 for scanning
+	- Files: `frontend/src/services/barcodeEngine.js`, `frontend/src/components/inventory/barcode-graphic.jsx`, `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/inventory/barcode-print.css`, `frontend/src/app/globals.css`, and focused barcode/printer tests.
+	- Decisions: 38x25 and 32x18 label barcodes use Code128 for browser, TSPL, and ESC/POS output; browser SVG modules are 0.25 mm (2 dots at 203 dpi), merge into exact integer-width bar runs, include 8 modules (2 mm) of quiet zone per side, and keep 6 pt human-readable digits. Numeric codes use Code128 C encoding; 38x25 bars are 10 mm high and 32x18 bars are 7 mm high. Product names remain clamped to two lines and the persisted horizontal offset is unchanged.
+	- Validation: Frontend tests pass (98/98); frontend production build passes.

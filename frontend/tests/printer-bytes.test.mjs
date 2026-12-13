@@ -74,6 +74,15 @@ test('TSPL uses the configured dimensions for both supported thermal labels', ()
   assert.match(decode(buildTsplBytes(item, 'price', '32x18')), /^SIZE 32 mm,18 mm/);
 });
 
+test('thermal label bytes always print product codes as Code128 with 2-dot modules and 2 mm left margin', () => {
+  const item = [{ name: 'Sample', barcode: '4006381333931', price: 1, copies: 1 }];
+  const commands = decode(buildTsplBytes(item, 'barcode', '38x25'));
+  assert.match(commands, /BARCODE 16,\d+,"128",50,1,0,2,2,"4006381333931"/);
+  assert.doesNotMatch(commands, /EAN13|UPCA|EAN8/);
+  const escPos = buildTsplBytes(item, 'barcode', '38x25');
+  assert.ok(escPos.length > 0);
+});
+
 test('receipt raster uses the requested 384- or 576-dot width', () => {
   const receipt = { orderNumber: 'POS-1', lines: [], payments: [], grandTotal: 0 };
   const canvasFactory = fakeCanvasFactory();

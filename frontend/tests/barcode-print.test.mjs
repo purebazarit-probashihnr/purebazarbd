@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
-const { LABEL_SIZES, buildBarcodeLabels, getLabelNameClass, getLabelPageSize } = require('../src/services/barcodeEngine.js');
+const { LABEL_SIZES, buildBarcodeLabels, getLabelNameClass, getLabelPageSize, getCode128Modules, getCode128Layout } = require('../src/services/barcodeEngine.js');
 const page = readFileSync(new URL('../src/app/inventory/barcodes/page.jsx', import.meta.url), 'utf8');
 const printCss = readFileSync(new URL('../src/app/inventory/barcode-print.css', import.meta.url), 'utf8');
 const globalCss = readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8');
@@ -61,5 +61,26 @@ test('browser labels support a persisted horizontal offset and readable digits',
   assert.match(printCss, /transform: translateX\(var\(--label-offset-x, 2mm\)\)/);
   assert.match(printCss, /\.barcode-digits \{ font-size: 6pt; \}/);
   assert.match(barcodeGraphic, /className="barcode-digits"/);
-  assert.match(barcodeGraphic, /fontSize=\{modules\.length > 130 \? '6' : '7'\}/);
+  assert.match(barcodeGraphic, /fontSize="6pt"/);
+});
+
+test('Code128 labels use exact 0.25 mm modules and at least 2 mm quiet zones', () => {
+  for (const barcode of ['4006381333931', 'PB-A', 'PB-0123ABCDE']) {
+    const layout = getCode128Layout(barcode);
+    assert.equal(layout.quietModules, 8);
+    assert.equal(layout.totalModules, layout.quietModules * 2 + layout.modules.length);
+    assert.equal(layout.widthMm, layout.totalModules * 0.25);
+    assert.ok(layout.widthMm >= 4);
+    assert.ok(layout.quietModules * 0.25 >= 2);
+    const encodedBarRuns = layout.modules.reduce((count, isBar, index) => (
+      count + (isBar && (index === 0 || !layout.modules[index - 1]) ? 1 : 0)
+    ), 0);
+    assert.ok(encodedBarRuns > 0);
+  }
+  const numericLayout = getCode128Layout('4006381333931');
+  assert.ok(numericLayout.modules.length > 0);
+  assert.ok(numericLayout.modules.every((module) => typeof module === 'boolean'));
+  assert.match(barcodeGraphic, /shapeRendering="crispEdges"/);
+  assert.match(barcodeGraphic, /width=\{`\$\{layout\.widthMm\}mm`\}/);
+  assert.match(barcodeGraphic, /height=\{`\$\{heightMm\}mm`\}/);
 });
