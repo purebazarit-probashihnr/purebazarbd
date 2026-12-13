@@ -879,3 +879,8 @@
 	- Files: `frontend/src/services/receipt-escpos.cjs`, `frontend/src/services/receipt-logo.js`, `frontend/src/services/webBluetoothPrint.js`, POS invoice/print/settings UI, receipt logo asset/path, and focused printer/Bluetooth/print tests.
 	- Decisions: 80 mm is the default with 576 dots and 58 mm is retained and centred with a 384-dot printable area. Normal ASCII receipts use native ESC/POS text, bold/double-size commands and native Code128; Bengali and raster-only fallback use 24-dot minimum pure-black bands; the logo is thresholded at 320 dots and cached in memory/IndexedDB. Web Bluetooth builds the complete job, prefers writeWithoutResponse, starts at 180 bytes or MTU minus 3, uses 0-10 ms flow delay, adapts 100 then 20 bytes and reconnects/resumes.
 	- Validation: Frontend tests pass (95/95); backend Jest passes (54 suites, 437 tests); frontend production build passes; isolated frontend-only `npm ci` and `npm run build` pass. No migration was run.
+
+- [x] Label horizontal offset and digit size
+	- Files: `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/inventory/barcode-print.css`, `frontend/src/components/inventory/barcode-graphic.jsx`, and `frontend/tests/barcode-print.test.mjs`.
+	- Decisions: Browser label content remains centred and uses `--label-offset-x` with a 2 mm default; the Barcode & Labels page persists the optional horizontal offset in localStorage; printed barcode digits are at least 6 pt. TSPL bytes and printer output remain unchanged, and each label copy retains exactly one print page.
+	- Validation: Focused barcode browser-print tests pass (4/4); frontend production build passes.

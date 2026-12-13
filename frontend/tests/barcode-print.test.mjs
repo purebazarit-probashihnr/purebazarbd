@@ -8,6 +8,7 @@ const { LABEL_SIZES, buildBarcodeLabels, getLabelNameClass, getLabelPageSize } =
 const page = readFileSync(new URL('../src/app/inventory/barcodes/page.jsx', import.meta.url), 'utf8');
 const printCss = readFileSync(new URL('../src/app/inventory/barcode-print.css', import.meta.url), 'utf8');
 const globalCss = readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8');
+const barcodeGraphic = readFileSync(new URL('../src/components/inventory/barcode-graphic.jsx', import.meta.url), 'utf8');
 
 test('browser label pages match total copies and keep batch order', () => {
   const generated = buildBarcodeLabels([
@@ -50,4 +51,15 @@ test('long browser label names clamp to two lines without changing label dimensi
   assert.match(printCss, /label-size-32x18 \.label-name \{[^}]*flex: 0 0 4\.2mm;[^}]*height: 4\.2mm;/);
   assert.match(printCss, /#label-print-preview\.label-size-38x25 \.label-card \{ height: 25mm; width: 38mm; \}/);
   assert.match(printCss, /#label-print-preview\.label-size-32x18 \.label-card \{ height: 18mm; width: 32mm; \}/);
+});
+
+test('browser labels support a persisted horizontal offset and readable digits', () => {
+  assert.match(page, /Horizontal offset \(mm\)/);
+  assert.match(page, /purebazar-label-horizontal-offset-mm/);
+  assert.match(page, /--label-offset-x/);
+  assert.match(page, /useState\('2'\)/);
+  assert.match(printCss, /transform: translateX\(var\(--label-offset-x, 2mm\)\)/);
+  assert.match(printCss, /\.barcode-digits \{ font-size: 6pt; \}/);
+  assert.match(barcodeGraphic, /className="barcode-digits"/);
+  assert.match(barcodeGraphic, /fontSize=\{modules\.length > 130 \? '6' : '7'\}/);
 });

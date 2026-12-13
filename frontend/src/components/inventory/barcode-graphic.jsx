@@ -21,7 +21,7 @@ export default function BarcodeGraphic({ value }) {
           fill="#111827"
         />
       ))}
-      <text x={modules.length / 2} y="51" textAnchor="middle" fontSize={modules.length > 130 ? '5' : '7'} fill="#111827">{value}</text>
+      <text className="barcode-digits" x={modules.length / 2} y="51" textAnchor="middle" fontSize={modules.length > 130 ? '6' : '7'} fill="#111827">{value}</text>
     </svg>
   );
 }
