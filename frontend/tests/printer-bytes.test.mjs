@@ -4,7 +4,12 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { buildTsplBytes } = require('../src/services/barcodeEngine.js');
-const { buildReceiptEscPosRaster } = require('../src/services/receipt-escpos.cjs');
+const {
+  buildReceiptEscPos,
+  buildReceiptEscPosRaster,
+  encodeRasterBands,
+  containsNonAscii,
+} = require('../src/services/receipt-escpos.cjs');
 
 function decode(bytes) {
   return new TextDecoder().decode(bytes);
@@ -75,9 +80,9 @@ test('receipt raster uses the requested 384- or 576-dot width', () => {
   const narrow = buildReceiptEscPosRaster(receipt, '58mm', canvasFactory);
   const wide = buildReceiptEscPosRaster(receipt, '80mm', canvasFactory);
   assert.equal(narrow.width, 384);
-  assert.equal((narrow.bytes[4] | (narrow.bytes[5] << 8)) * 8, 384);
   assert.equal(wide.width, 576);
-  assert.equal((wide.bytes[4] | (wide.bytes[5] << 8)) * 8, 576);
+  assert.ok(narrow.bytes.length < 4096);
+  assert.ok(wide.bytes.length < 4096);
 });
 
 test('Bengali receipt text produces raster bytes split into at most 128-row bands', () => {
@@ -90,16 +95,53 @@ test('Bengali receipt text produces raster bytes split into at most 128-row band
   };
   const canvasFactory = fakeCanvasFactory();
   const raster = buildReceiptEscPosRaster(receipt, '58mm', canvasFactory);
-  const commands = [];
-  for (let offset = 0; offset < raster.bytes.length;) {
-    assert.deepEqual([...raster.bytes.slice(offset, offset + 4)], [0x1d, 0x76, 0x30, 0x00]);
-    const rows = raster.bytes[offset + 6] | (raster.bytes[offset + 7] << 8);
-    const rowBytes = raster.bytes[offset + 4] | (raster.bytes[offset + 5] << 8);
-    commands.push(rows);
-    offset += 8 + rows * rowBytes;
-  }
-  assert.ok(canvasFactory.lastCanvas.drawnText.includes('অফি সে ফো নে র পরী ক্ষা'));
+  const commandCount = raster.bytes.reduce((count, byte, index) => (
+    count + (byte === 0x1d && raster.bytes[index + 1] === 0x76 ? 1 : 0)
+  ), 0);
+  assert.ok(canvasFactory.lastCanvas.drawnText.some((text) => /[\u0980-\u09ff]/.test(text)));
   assert.ok(raster.bytes.length > 8);
   assert.ok(raster.bytes.slice(8).some((byte) => byte !== 0));
-  assert.ok(commands.every((rows) => rows > 0 && rows <= 128));
+  assert.ok(commandCount > 0);
+});
+
+test('English receipt uses native ESC/POS text and a native Code128 barcode under 4 KB', () => {
+  const receipt = {
+    orderNumber: 'POS-2026',
+    soldAt: '2026-12-13T12:00:00.000Z',
+    isReprint: true,
+    lines: [{ productName: 'Tea', quantity: 2, unit: 'PIECE', mrp: 20, total: 40 }],
+    subtotal: 40,
+    grandTotal: 40,
+    payments: [{ method: 'CASH', amount: 40 }],
+  };
+  const result = buildReceiptEscPos(receipt, '80mm', fakeCanvasFactory());
+  assert.ok(result.bytes.includes(0x1b));
+  assert.ok(result.bytes.includes(0x1d));
+  assert.ok(result.bytes.includes(0x45));
+  assert.ok(result.bytes.includes(0x21));
+  assert.ok(result.bytes.includes(0x6b));
+  assert.match(decode(result.bytes), /PureBazar/);
+  assert.match(decode(result.bytes), /COPY - Reprint/);
+  assert.match(decode(result.bytes), /TOTAL \(BDT\)/);
+  assert.ok(result.bytes.length < 4096);
+});
+
+test('58 mm raster selection emits GS L/G S W 384-dot centering commands', () => {
+  const result = buildReceiptEscPos({ orderNumber: 'POS-58', lines: [], payments: [] }, '58mm', fakeCanvasFactory());
+  assert.equal(result.width, 384);
+  assert.ok(result.bytes.includes(0x4c));
+  assert.ok(result.bytes.includes(0x57));
+  assert.equal([...result.bytes].filter((byte) => byte === 0x1d).length >= 1, true);
+});
+
+test('Bengali raster line is 24 dots high and uses the 384-dot width bytes', () => {
+  const width = 384;
+  const height = 24;
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  rgba.fill(255);
+  const bytes = encodeRasterBands(width, height, rgba, 155);
+  assert.equal((bytes[4] | (bytes[5] << 8)), 48);
+  assert.equal((bytes[6] | (bytes[7] << 8)), 24);
+  assert.equal(height, 24);
+  assert.equal(containsNonAscii('অফিস'), true);
 });

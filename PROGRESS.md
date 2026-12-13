@@ -874,3 +874,8 @@
 	- Files: Declared canReadMoney from the vendors:read permission used by the Vendor Ledger; verified no other undeclared variables in the overview.
 	- Decisions: Money visibility continues to use the existing vendors:read permission; calculations are unchanged.
 	- Validation: Backend vendor tests pass (10 suites, 92 tests); frontend vendor tests pass (14 tests); frontend production build passes.
+
+- [x] Native-text ESC/POS receipt and faster Bluetooth
+	- Files: `frontend/src/services/receipt-escpos.cjs`, `frontend/src/services/receipt-logo.js`, `frontend/src/services/webBluetoothPrint.js`, POS invoice/print/settings UI, receipt logo asset/path, and focused printer/Bluetooth/print tests.
+	- Decisions: 80 mm is the default with 576 dots and 58 mm is retained and centred with a 384-dot printable area. Normal ASCII receipts use native ESC/POS text, bold/double-size commands and native Code128; Bengali and raster-only fallback use 24-dot minimum pure-black bands; the logo is thresholded at 320 dots and cached in memory/IndexedDB. Web Bluetooth builds the complete job, prefers writeWithoutResponse, starts at 180 bytes or MTU minus 3, uses 0-10 ms flow delay, adapts 100 then 20 bytes and reconnects/resumes.
+	- Validation: Frontend tests pass (95/95); backend Jest passes (54 suites, 437 tests); frontend production build passes; isolated frontend-only `npm ci` and `npm run build` pass. No migration was run.

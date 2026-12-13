@@ -170,10 +170,11 @@ test('reconnect failure retains the lost status', async () => {
   delete globalThis.localStorage;
 });
 
-test('sending falls back to 20-byte chunks and resumes at the failed offset after reconnect', async () => {
+test('sending adapts down to 100 then 20-byte chunks and resumes at the failed offset', async () => {
   let connected = true;
   const chunks = [];
-  let first = true;
+  const sent = [];
+  let failures = 0;
   const device = {
     gatt: {
       get connected() { return connected; },
@@ -184,20 +185,42 @@ test('sending falls back to 20-byte chunks and resumes at the failed offset afte
     properties: { write: true },
     async writeValueWithResponse(chunk) {
       chunks.push([...chunk]);
-      if (first) {
-        first = false;
+      if (failures < 2) {
+        failures += 1;
         connected = false;
         throw new Error('disconnected');
       }
+      sent.push(...chunk);
     },
   };
-  const bytes = Uint8Array.from({ length: 45 }, (_, index) => index);
+  const bytes = Uint8Array.from({ length: 250 }, (_, index) => index);
 
-  await sendBluetoothBytes(device, characteristic, bytes);
-  assert.deepEqual(chunks.map((chunk) => chunk.length), [45, 20, 20, 5]);
-  assert.deepEqual(chunks.slice(1).flat(), [...bytes]);
+  await sendBluetoothBytes(device, characteristic, bytes, { delayMs: 0 });
+  assert.equal(chunks[0].length, 180);
+  assert.ok(chunks.slice(1).some((chunk) => chunk.length === 100));
+  assert.equal(sent.length, 250);
+  assert.deepEqual(sent, [...bytes]);
 });
 
 test('disconnected status text instructs the user to connect', () => {
   assert.equal(getBluetoothStatusText('disconnected'), 'Not connected. Tap Connect Bluetooth.');
+});
+
+test('write uses writeWithoutResponse first and honors an exposed MTU chunk limit', async () => {
+  const writes = [];
+  const device = { gatt: { connected: true } };
+  const characteristic = {
+    mtu: 100,
+    properties: { write: true, writeWithoutResponse: true },
+    async writeValueWithResponse(chunk) {
+      writes.push(['with-response', chunk.length]);
+    },
+    async writeValueWithoutResponse(chunk) {
+      writes.push(['without-response', chunk.length]);
+    },
+  };
+  await sendBluetoothBytes(device, characteristic, Uint8Array.from({ length: 190 }, (_, index) => index), { delayMs: 0 });
+  assert.equal(writes[0][0], 'without-response');
+  assert.equal(writes[0][1], 97);
+  assert.ok(writes.every(([method]) => method === 'without-response'));
 });

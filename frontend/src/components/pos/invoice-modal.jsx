@@ -7,7 +7,8 @@ import { Modal } from '@/components/ui';
 import { getCode39Runs } from '@/services/code39.cjs';
 import { formatLineQuantity } from '@/services/stock-units.cjs';
 import { paymentMethodLabel } from '@/services/pos-screen-utils.cjs';
-import { buildReceiptEscPosRaster } from '@/services/receipt-escpos.cjs';
+import { buildReceiptEscPos } from '@/services/receipt-escpos.cjs';
+import { prepareReceiptLogo } from '@/services/receipt-logo';
 import { T } from '@/i18n/language-provider';
 import BluetoothPrintButton from '@/components/common/bluetooth-print-button';
 import './xprinter-print.css';
@@ -19,64 +20,53 @@ function ReceiptLogo() {
 
   useEffect(() => {
     let active = true;
-    const source = window.PUREBAZAR_RECEIPT_LOGO_PATH;
-    if (typeof source === 'string' && source) {
-      const image = new Image();
-      image.onload = () => {
-        if (!active) return;
-        try {
-          const canvas = document.createElement('canvas');
-          canvas.width = image.naturalWidth;
-          canvas.height = image.naturalHeight;
-          const context = canvas.getContext('2d');
-          if (!context) throw new Error('Canvas is unavailable');
-          context.drawImage(image, 0, 0);
-          const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-          for (let index = 0; index < pixels.data.length; index += 4) {
-            const luminance = (
-              pixels.data[index] * 0.299
-              + pixels.data[index + 1] * 0.587
-              + pixels.data[index + 2] * 0.114
-            );
-            const value = luminance >= 160 ? 255 : 0;
-            pixels.data[index] = value;
-            pixels.data[index + 1] = value;
-            pixels.data[index + 2] = value;
-          }
-          context.putImageData(pixels, 0, 0);
-          setLogo({ src: canvas.toDataURL('image/png') });
-        } catch {
-          setLogo({ src: source });
-        }
-      };
-      image.onerror = () => { if (active) setLogo(null); };
-      image.src = source;
-    }
+    const brandSource = '/brand/receipt-logo.png';
+    const fallbackSource = window.PUREBAZAR_RECEIPT_LOGO_PATH;
+    prepareReceiptLogo(brandSource)
+      .then((prepared) => {
+        if (active) setLogo(prepared);
+      })
+      .catch(() => prepareReceiptLogo(fallbackSource)
+        .then((prepared) => {
+          if (active) setLogo(prepared);
+        })
+        .catch(() => {
+          if (active) setLogo(null);
+        }));
     return () => { active = false; };
   }, []);
 
   if (!logo) return null;
-  return <img className="receipt-logo-img" src={logo.src} alt="PureBazar" />;
+  return <img className="receipt-logo-img" src={logo.dataUrl} alt="PureBazar" />;
 }
 
 function OrderBarcode({ value }) {
-  let runs;
-  try {
-    runs = getCode39Runs(value);
-  } catch {
-    return null;
-  }
-  const total = runs.reduce((sum, run) => sum + run.width, 0);
-  let x = 0;
-  return (
-    <svg className="receipt-barcode" viewBox={`0 0 ${total} 30`} preserveAspectRatio="none" role="img" aria-label={`Order barcode ${value}`}>
-      {runs.map((run, index) => {
-        const bar = run.bar && <rect key={index} x={x} y={0} width={run.width} height={30} fill="#000" />;
-        x += run.width;
-        return bar;
-      })}
-    </svg>
-  );
+  const [barcodeUrl, setBarcodeUrl] = useState('');
+  useEffect(() => {
+    try {
+      const runs = getCode39Runs(value);
+      const moduleWidth = 2;
+      const totalModules = runs.reduce((sum, run) => sum + run.width, 0);
+      const canvas = document.createElement('canvas');
+      canvas.width = totalModules * moduleWidth;
+      canvas.height = 60;
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = '#000';
+      let x = 0;
+      runs.forEach((run) => {
+        if (run.bar) context.fillRect(x, 0, run.width * moduleWidth, 60);
+        x += run.width * moduleWidth;
+      });
+      setBarcodeUrl(canvas.toDataURL('image/png'));
+    } catch {
+      setBarcodeUrl('');
+    }
+  }, [value]);
+  if (!barcodeUrl) return null;
+  return <img className="receipt-barcode" src={barcodeUrl} alt={`Order barcode ${value}`} />;
 }
 
 function Receipt({ receipt }) {
@@ -172,12 +162,20 @@ export default function InvoiceModal({ receipt, onClose }) {
         <div className="print-actions flex flex-wrap justify-end gap-2 border-t border-slate-200 px-4 py-3">
           <BluetoothPrintButton
             contentMode="receipt"
-            buildBytes={() => buildReceiptEscPosRaster(receipt, width, (canvasWidth, canvasHeight) => {
-              const canvas = document.createElement('canvas');
-              canvas.width = canvasWidth;
-              canvas.height = canvasHeight;
-              return canvas;
-            }).bytes}
+            buildBytes={async () => {
+              let logo = null;
+              try {
+                logo = await prepareReceiptLogo('/brand/receipt-logo.png');
+              } catch {
+                logo = await prepareReceiptLogo(window.PUREBAZAR_RECEIPT_LOGO_PATH).catch(() => null);
+              }
+              return buildReceiptEscPos(receipt, width, (canvasWidth, canvasHeight) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvasWidth;
+                canvas.height = canvasHeight;
+                return canvas;
+              }, logo).bytes;
+            }}
           />
           <button type="button" onClick={printReceipt} className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-2 text-sm text-white"><Printer size={15} /> <T>{"Print Receipt"}</T></button>
         </div>
