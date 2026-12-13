@@ -22,3 +22,13 @@ test('receipt browser print isolates a visible body-level receipt container', ()
   assert.match(invoice, /<OrderBarcode value=\{receipt\.orderNumber\} \/>/);
   assert.match(invoice, /useState\('80mm'\)/);
 });
+
+test('receipt browser print uses black bold 80 mm and pixelated exact images', () => {
+  assert.match(printCss, /@page \{ size: 80mm auto; margin: 0; \}/);
+  assert.match(printCss, /width: 72mm;/);
+  assert.match(printCss, /font-size: 12pt; font-weight: 600; line-height: 1\.25;/);
+  assert.match(printCss, /image-rendering: pixelated;/);
+  assert.match(printCss, /color: #000 !important;[^}]*opacity: 1 !important;/);
+  assert.match(invoice, /prepareReceiptLogo/);
+  assert.match(invoice, /canvas\.width = totalModules \* moduleWidth/);
+});

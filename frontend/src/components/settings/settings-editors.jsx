@@ -98,16 +98,15 @@ export function ReceiptLayoutEditor({ value, onChange }) {
         <h3 className="text-sm font-semibold text-slate-800"><T>{"Receipt layout"}</T></h3>
         <p className="mt-1 text-xs text-slate-500"><T>{"Controls how printed and digital receipts look."}</T></p>
       </div>
-      {/* 
-<label className="ui-field">
-  <span className="Field-label"><T>{"Paper width"}</T></span>
-  <select value={layout.paperWidth} onChange={(event) => set('paperWidth', event.target.value)} className="w-full rounded-md border border-slate-30">
-    <option value="58mm">58 mm thermal</option>
-    <option value="80mm">80 mm thermal</option>
-    <option value="A4">A4</option>
-  </select>
-</label> 
-*/}
+      <label className="ui-field">
+        <span className="Field-label"><T>{"Paper width"}</T></span>
+        <select value={layout.paperWidth} onChange={(event) => set('paperWidth', event.target.value)} className="w-full rounded-md border border-slate-300">
+          <option value="58mm">58 mm thermal</option>
+          <option value="80mm">80 mm thermal</option>
+          <option value="A4">A4</option>
+        </select>
+        <p className="mt-1 text-xs text-slate-500"><T>{"The printer's own darkness setting also affects boldness."}</T></p>
+      </label>
       <div className="grid gap-1 sm:grid-cols-3">
         {toggles.map(([name, label]) => (
           <label key={name} className="flex items-center gap-2 py-1 text-sm text-slate-700">

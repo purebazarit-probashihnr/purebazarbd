@@ -23,6 +23,7 @@ export default function BluetoothPrintButton({ contentMode, buildBytes, disabled
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [progress, setProgress] = useState('');
   const managerRef = useRef(null);
 
   useEffect(() => {
@@ -94,10 +95,18 @@ export default function BluetoothPrintButton({ contentMode, buildBytes, disabled
         setDeviceName(device.name || device.id);
       }
 
-      const bytes = buildBytes();
+      const bytes = await buildBytes();
       if (!bytes || bytes.length === 0) throw new Error('There is no printer output to send.');
-      await sendBluetoothBytes(connection.device, connection.characteristic, bytes);
-      setNotice(`Sent ${contentMode === 'label' ? 'labels' : 'receipt'} to printer`);
+      const startedAt = Date.now();
+      const result = await sendBluetoothBytes(connection.device, connection.characteristic, bytes, {
+        delayMs: 2,
+        onProgress: ({ sent, total, elapsedMs }) => {
+          setProgress(`sent ${sent} of ${total} bytes · ${(elapsedMs / 1000).toFixed(2)} s`);
+        },
+      });
+      const elapsedSeconds = ((result.elapsedMs || Date.now() - startedAt) / 1000).toFixed(2);
+      setNotice(`sent ${result.sent} of ${result.total} bytes · ${elapsedSeconds} s`);
+      setProgress('');
     } catch (printError) {
       setError(printError.message || 'Unable to send data to the Bluetooth printer.');
     } finally {
@@ -135,6 +144,7 @@ export default function BluetoothPrintButton({ contentMode, buildBytes, disabled
       >
         Print
       </button>
+      {progress && <p role="status" className="text-sm text-slate-600">{progress}</p>}
       {notice && <p role="status" className="text-sm text-green-700">{notice}</p>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     </div>

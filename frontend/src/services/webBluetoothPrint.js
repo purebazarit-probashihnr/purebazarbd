@@ -143,10 +143,10 @@ async function reconnect(device) {
 
 async function writeChunk(characteristic, chunk) {
   const properties = characteristic.properties;
-  if (properties.write && typeof characteristic.writeValueWithResponse === 'function') {
-    await characteristic.writeValueWithResponse(chunk);
-  } else if (properties.writeWithoutResponse && typeof characteristic.writeValueWithoutResponse === 'function') {
+  if (properties.writeWithoutResponse && typeof characteristic.writeValueWithoutResponse === 'function') {
     await characteristic.writeValueWithoutResponse(chunk);
+  } else if (properties.write && typeof characteristic.writeValueWithResponse === 'function') {
+    await characteristic.writeValueWithResponse(chunk);
   } else if ((properties.write || properties.writeWithoutResponse) && typeof characteristic.writeValue === 'function') {
     await characteristic.writeValue(chunk);
   } else {
@@ -165,29 +165,52 @@ async function writeAfterReconnect(device, characteristic, chunk) {
   }
 }
 
-async function sendBluetoothBytes(device, characteristic, bytes) {
+function getStartingChunkSize(device, characteristic) {
+  const candidates = [
+    characteristic?.mtu,
+    characteristic?.maxPacketSize,
+    device?.mtu,
+    device?.gatt?._mtu,
+  ];
+  const mtu = candidates.find((value) => Number.isInteger(value) && value > 3);
+  return mtu ? Math.min(180, mtu - 3) : 180;
+}
+
+async function sendBluetoothBytes(device, characteristic, bytes, options = {}) {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const onProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
   let offset = 0;
-  let chunkSize = 100;
+  let chunkSize = getStartingChunkSize(device, characteristic);
+  let successfulWrites = 0;
+  const startedAt = Date.now();
+  onProgress({ sent: 0, total: data.length, elapsedMs: 0 });
 
   while (offset < data.length) {
-    let chunk = data.slice(offset, offset + chunkSize);
+    const remaining = data.length - offset;
+    let chunk = data.slice(offset, offset + Math.min(chunkSize, remaining));
     try {
       await writeChunk(characteristic, chunk);
     } catch (error) {
-      if (chunkSize === 100) {
+      if (chunkSize > 100) {
+        chunkSize = 100;
+      } else if (chunkSize > 20) {
         chunkSize = 20;
-        chunk = data.slice(offset, offset + chunkSize);
-        await writeAfterReconnect(device, characteristic, chunk);
       } else {
         if (device.gatt.connected) throw error;
-        await reconnect(device);
-        await writeChunk(characteristic, chunk);
       }
+      if (!device.gatt.connected) await reconnect(device);
+      continue;
     }
     offset += chunk.length;
-    if (offset < data.length) await wait(30);
+    successfulWrites += 1;
+    onProgress({ sent: offset, total: data.length, elapsedMs: Date.now() - startedAt });
+    if (successfulWrites >= 8 && chunkSize < 180) {
+      chunkSize = chunkSize === 100 ? 180 : 100;
+      successfulWrites = 0;
+    }
+    if (offset < data.length) await wait(options.delayMs === undefined ? 2 : Math.min(10, Math.max(0, Number(options.delayMs) || 0)));
   }
+  return { sent: offset, total: data.length, elapsedMs: Date.now() - startedAt };
 }
 
 module.exports = {

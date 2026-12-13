@@ -161,6 +161,7 @@ const pages = {
   'Labels': 'লেবেল',
   'Copies': 'কপি',
   'Paper width': 'কাগজের প্রস্থ',
+  "The printer's own darkness setting also affects boldness.": 'প্রিন্টারের নিজস্ব গাঢ়তা সেটিংও বোল্ডনেসকে প্রভাবিত করে।',
   'Select products and label quantities, then preview, print, or export printer commands.': 'পণ্য ও লেবেলের সংখ্যা নির্বাচন করুন, তারপর প্রিভিউ, প্রিন্ট বা প্রিন্টার কমান্ড এক্সপোর্ট করুন।',
   'Point of Sale': 'পয়েন্ট অফ সেল',
   'Hold Sale': 'বিক্রয় স্থগিত রাখুন',
