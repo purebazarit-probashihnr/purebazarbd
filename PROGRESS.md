@@ -894,3 +894,8 @@
 	- Files: `frontend/src/services/barcodeEngine.js`, `frontend/src/components/inventory/barcode-graphic.jsx`, `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/inventory/barcode-print.css`, `frontend/src/app/globals.css`, and focused barcode/printer tests.
 	- Decisions: 38x25 and 32x18 label barcodes use Code128 for browser, TSPL, and ESC/POS output; browser SVG modules are 0.25 mm (2 dots at 203 dpi), merge into exact integer-width bar runs, include 8 modules (2 mm) of quiet zone per side, and keep 6 pt human-readable digits. Numeric codes use Code128 C encoding; 38x25 bars are 10 mm high and 32x18 bars are 7 mm high. Product names remain clamped to two lines and the persisted horizontal offset is unchanged.
 	- Validation: Frontend tests pass (98/98); frontend production build passes.
+
+- [x] bluetooth print matches usb
+	- Files: `frontend/src/services/bluetooth-raster-print.cjs`, barcode and POS Bluetooth builders, printer and mobile-layout tests.
+	- Decisions: USB/browser printing is unchanged. Connected Bluetooth labels render the existing shared label content to a one-bit 304x200-dot or 256x144-dot image and send TSPL `BITMAP` only with 0=black; no TSPL `TEXT` or `BARCODE` commands are sent. Label settings add persisted Bluetooth X/Y offsets with defaults of 15 mm and 3 mm, and `SIZE` width includes the X offset. Connected Bluetooth receipts render the same logo, text, table and Code39 barcode to a 576-dot 1-bit raster and send ESC/POS `GS v 0` bands of 24 rows. Barcode bars use whole 2-dot modules with no image interpolation/blur.
+	- Validation: Frontend tests pass (102/102); frontend production build passes once; `git diff --check` passes.

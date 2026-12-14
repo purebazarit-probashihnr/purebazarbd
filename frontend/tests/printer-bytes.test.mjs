@@ -10,6 +10,11 @@ const {
   encodeRasterBands,
   containsNonAscii,
 } = require('../src/services/receipt-escpos.cjs');
+const {
+  buildBluetoothLabelBytes,
+  buildBluetoothReceiptBytes,
+  encodeRaster,
+} = require('../src/services/bluetooth-raster-print.cjs');
 
 function decode(bytes) {
   return new TextDecoder().decode(bytes);
@@ -74,16 +79,43 @@ test('TSPL uses the configured dimensions for both supported thermal labels', ()
   assert.match(decode(buildTsplBytes(item, 'price', '32x18')), /^SIZE 32 mm,18 mm/);
 });
 
-test('Bluetooth label bytes equal the USB TSPL bytes for the selected size', () => {
-  for (const size of ['38x25', '32x18']) {
+test('Bluetooth labels use TSPL BITMAP with exact dot dimensions and configured offsets', () => {
+  for (const [size, width, height, sizeWidth] of [
+    ['38x25', 304, 200, 53],
+    ['32x18', 256, 144, 47],
+  ]) {
     const generated = buildBarcodeLabels([
       { name: 'A', barcode: 'PB-A', price: 10, copies: 2, unitName: 'Kg' },
     ], 'price', size);
-    const usbTsplBytes = new TextEncoder().encode(generated.tspl);
-    const bluetoothTsplBytes = new TextEncoder().encode(generated.tspl);
-    assert.deepEqual(bluetoothTsplBytes, usbTsplBytes);
-    assert.match(decode(bluetoothTsplBytes), new RegExp(`^SIZE ${size === '38x25' ? '38' : '32'} mm,${size === '38x25' ? '25' : '18'} mm`));
+    const bytes = buildBluetoothLabelBytes(generated.labels, 'price', size, fakeCanvasFactory(), 15, 3);
+    const commands = decode(bytes);
+    assert.match(commands, new RegExp(`^\\x1b@SIZE ${sizeWidth} mm,${size === '38x25' ? '25' : '18'} mm`));
+    assert.match(commands, new RegExp(`CLS\\r\\nBITMAP 120,24,${width / 8},${height},0\\r\\n`));
+    assert.doesNotMatch(commands, /TEXT |BARCODE /);
   }
+});
+
+test('Bluetooth receipts are 576-dot GS v0 rasters in 24-row bands', () => {
+  const receipt = {
+    orderNumber: 'POS-576',
+    soldAt: '2026-12-13T12:00:00.000Z',
+    lines: [{ productName: 'Tea', quantity: 2, unit: 'PIECE', mrp: 20, total: 40 }],
+    subtotal: 40,
+    grandTotal: 40,
+    payments: [{ method: 'CASH', amount: 40 }],
+  };
+  const raster = buildBluetoothReceiptBytes(receipt, fakeCanvasFactory());
+  assert.equal(raster.width, 576);
+  let bands = 0;
+  for (let index = 0; index < raster.bytes.length - 7; index += 1) {
+    if (raster.bytes[index] === 0x1d && raster.bytes[index + 1] === 0x76) {
+      bands += 1;
+      assert.equal(raster.bytes[index + 4] | (raster.bytes[index + 5] << 8), 72);
+      assert.ok((raster.bytes[index + 6] | (raster.bytes[index + 7] << 8)) <= 24);
+    }
+  }
+  assert.ok(bands >= 50);
+  assert.deepEqual([...raster.bytes.slice(-5)], [0x0a, 0x0a, 0x1d, 0x56, 0x00]);
 });
 
 test('thermal label bytes always print product codes as Code128 with 2-dot modules and 2 mm left margin', () => {

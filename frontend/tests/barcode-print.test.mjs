@@ -25,7 +25,9 @@ test('browser label pages match total copies and keep batch order', () => {
   assert.match(printCss, /\.label-card:last-child \{ break-after: auto; page-break-after: auto; \}/);
   assert.equal((page.match(/label="Print"/g) || []).length, 1);
   assert.match(bluetoothButton, /<summary[^>]*>Printer settings<\/summary>/);
-  assert.match(page, /new TextEncoder\(\)\.encode\(generated\.tspl\)/);
+  assert.match(page, /buildBluetoothLabelBytes/);
+  assert.match(page, /Bluetooth X offset \(mm\)/);
+  assert.match(page, /Bluetooth Y offset \(mm\)/);
 });
 
 test('browser page size matches the selected 38x25 and 32x18 labels', () => {

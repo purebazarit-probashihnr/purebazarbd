@@ -310,6 +310,7 @@ module.exports = {
   buildTsplBytes,
   getLabelNameClass,
   getLabelPageSize,
+  getLabelSize,
   barcodeSourceForEntry,
   getCode128Modules,
   getCode128Layout,
