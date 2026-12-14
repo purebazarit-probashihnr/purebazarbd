@@ -89,7 +89,8 @@ export default function BluetoothPrintButton({
   async function printToBluetooth() {
     const connection = managerRef.current?.getConnection();
     if (!connection) {
-      if (typeof onUsbPrint === 'function') onUsbPrint();
+      setError('Bluetooth printer is not connected. Tap Connect Bluetooth.');
+      setNotice('');
       return;
     }
     await sendToConnectedPrinter(connection);
@@ -121,7 +122,7 @@ export default function BluetoothPrintButton({
     try {
       const bytes = await buildBytes();
       if (!bytes || bytes.length === 0) throw new Error('There is no printer output to send.');
-      await sendBluetoothBytes(connection.device, connection.characteristic, bytes, { delayMs: 2 });
+      await sendBluetoothBytes(connection.device, connection.characteristic, bytes);
       setNotice('Sent to printer');
     } catch (printError) {
       setError(printError.message || 'Unable to send data to the Bluetooth printer.');

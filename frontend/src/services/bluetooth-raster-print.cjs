@@ -77,7 +77,6 @@ function buildBluetoothLabelBytes(labels, labelType, sizeKey, createCanvas, xOff
   const xOffsetDots = Math.max(0, Math.round(Number(xOffsetMm) * DOTS_PER_MM));
   const yOffsetDots = Math.max(0, Math.round(Number(yOffsetMm) * DOTS_PER_MM));
   const sizeWidthMm = Math.max(1, Math.round((size.width + Number(xOffsetMm)) * 10) / 10);
-  const encoder = new TextEncoder();
   const jobs = [];
 
   labels.forEach((label) => {
@@ -92,23 +91,21 @@ function buildBluetoothLabelBytes(labels, labelType, sizeKey, createCanvas, xOff
     context.textAlign = 'left';
     context.textBaseline = 'top';
 
-    context.font = sizeKey === '32x18' ? '700 22px Arial' : '700 28px Arial';
-    context.fillText('PureBazar', 8, 4);
+    const brandY = size.brandY;
+    const nameY = size.nameY;
+    const barY = size.barY;
+    const barHeight = size.barH;
+    context.font = sizeKey === '50x30' ? '700 24px Arial' : '700 28px Arial';
+    context.fillText('PureBazar', size.x, brandY);
     context.font = sizeKey === '32x18' ? '700 16px Arial' : '700 20px Arial';
-    context.fillText(label.displayName || label.name, 8, sizeKey === '32x18' ? 30 : 38, dimensions.width - 16);
+    context.fillText(label.displayName || label.name, size.x, nameY, dimensions.width - size.x - 8);
 
-    const barHeight = sizeKey === '32x18' ? 56 : sizeKey === '38x25' ? 80 : 96;
-    const barY = sizeKey === '32x18' ? 58 : sizeKey === '38x25' ? 74 : 98;
     drawCode128(context, label.barcode, dimensions.width / 2, barY, barHeight);
-    context.font = '700 12px Arial';
-    context.textAlign = 'center';
-    context.fillText(label.barcode, dimensions.width / 2, barY + barHeight + 2);
-    context.textAlign = 'left';
 
     if (labelType === 'price') {
       context.font = '700 18px Arial';
-      if (label.originalPrice) context.fillText(`BDT ${label.originalPrice}`, 8, dimensions.height - 32);
-      context.fillText(`BDT ${label.price}`, label.originalPrice ? dimensions.width - 96 : 8, dimensions.height - 32);
+      if (label.originalPrice) context.fillText(`BDT ${label.originalPrice}`, size.x, size.origY);
+      context.fillText(`BDT ${label.price}`, label.originalPrice ? size.priceX : size.x, size.priceY);
     }
 
     const image = context.getImageData(0, 0, dimensions.width, dimensions.height);
@@ -127,7 +124,7 @@ function buildBluetoothLabelBytes(labels, labelType, sizeKey, createCanvas, xOff
         bitmap.push(packed);
       }
     }
-    const header = textBytes(`SIZE ${sizeWidthMm} mm,${size.height} mm\r\nGAP 2 mm,0 mm\r\nCLS\r\nBITMAP ${xOffsetDots},${yOffsetDots},${bytesPerRow},${dimensions.height},0\r\n`);
+    const header = textBytes(`SIZE ${sizeWidthMm} mm,${size.height} mm\r\nGAP 2 mm,0 mm\r\nDIRECTION 1\r\nCLS\r\nBITMAP ${xOffsetDots},${yOffsetDots},${bytesPerRow},${dimensions.height},0\r\n`);
     jobs.push(concat([header, Uint8Array.from(bitmap), textBytes('\r\nPRINT 1\r\n')]));
   });
   return concat([Uint8Array.of(ESC, 0x40), ...jobs]);

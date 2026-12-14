@@ -90,8 +90,9 @@ test('Bluetooth labels use TSPL BITMAP with exact dot dimensions and configured 
     const bytes = buildBluetoothLabelBytes(generated.labels, 'price', size, fakeCanvasFactory(), 15, 3);
     const commands = decode(bytes);
     assert.match(commands, new RegExp(`^\\x1b@SIZE ${sizeWidth} mm,${size === '38x25' ? '25' : '18'} mm`));
-    assert.match(commands, new RegExp(`CLS\\r\\nBITMAP 120,24,${width / 8},${height},0\\r\\n`));
+    assert.match(commands, new RegExp(`GAP 2 mm,0 mm\\r\\nDIRECTION 1\\r\\nCLS\\r\\nBITMAP 120,24,${width / 8},${height},0\\r\\n`));
     assert.doesNotMatch(commands, /TEXT |BARCODE /);
+    if (size === '38x25') assert.ok(bytes.length >= 7600);
   }
 });
 

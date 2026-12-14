@@ -170,36 +170,28 @@ test('reconnect failure retains the lost status', async () => {
   delete globalThis.localStorage;
 });
 
-test('sending adapts down to 100 then 20-byte chunks and resumes at the failed offset', async () => {
+test('sending fails once without reconnect or resend when a write rejects', async () => {
   let connected = true;
   const chunks = [];
-  const sent = [];
-  let failures = 0;
   const device = {
     gatt: {
       get connected() { return connected; },
-      connect: async () => { connected = true; return {}; },
+      connect: async () => { throw new Error('reconnect attempted'); },
     },
   };
   const characteristic = {
     properties: { write: true },
     async writeValueWithResponse(chunk) {
       chunks.push([...chunk]);
-      if (failures < 2) {
-        failures += 1;
-        connected = false;
-        throw new Error('disconnected');
-      }
-      sent.push(...chunk);
+      connected = false;
+      throw new Error('disconnected');
     },
   };
   const bytes = Uint8Array.from({ length: 250 }, (_, index) => index);
 
-  await sendBluetoothBytes(device, characteristic, bytes, { delayMs: 0 });
+  await assert.rejects(sendBluetoothBytes(device, characteristic, bytes, { delayMs: 0 }), /disconnected/);
+  assert.equal(chunks.length, 1);
   assert.equal(chunks[0].length, 180);
-  assert.ok(chunks.slice(1).some((chunk) => chunk.length === 100));
-  assert.equal(sent.length, 250);
-  assert.deepEqual(sent, [...bytes]);
 });
 
 test('disconnected status text instructs the user to connect', () => {

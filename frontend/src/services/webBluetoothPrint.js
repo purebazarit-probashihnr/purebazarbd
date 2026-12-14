@@ -122,25 +122,6 @@ function createBluetoothConnectionManager(onStatusChange = () => {}) {
   };
 }
 
-function wait(milliseconds) {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-async function reconnect(device) {
-  let lastError;
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    if (device.gatt.connected) return;
-    try {
-      await device.gatt.connect();
-      return;
-    } catch (error) {
-      lastError = error;
-      if (attempt < 4) await wait(300 * (attempt + 1));
-    }
-  }
-  throw lastError || new Error('Unable to reconnect to the Bluetooth printer.');
-}
-
 async function writeChunk(characteristic, chunk) {
   const properties = characteristic.properties;
   if (properties.writeWithoutResponse && typeof characteristic.writeValueWithoutResponse === 'function') {
@@ -151,17 +132,6 @@ async function writeChunk(characteristic, chunk) {
     await characteristic.writeValue(chunk);
   } else {
     throw new Error('The Bluetooth printer does not expose a supported write method.');
-  }
-}
-
-async function writeAfterReconnect(device, characteristic, chunk) {
-  if (!device.gatt.connected) await reconnect(device);
-  try {
-    await writeChunk(characteristic, chunk);
-  } catch (error) {
-    if (device.gatt.connected) throw error;
-    await reconnect(device);
-    await writeChunk(characteristic, chunk);
   }
 }
 
@@ -181,35 +151,24 @@ async function sendBluetoothBytes(device, characteristic, bytes, options = {}) {
   const onProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
   let offset = 0;
   let chunkSize = getStartingChunkSize(device, characteristic);
-  let successfulWrites = 0;
   const startedAt = Date.now();
+  const deviceLabel = device?.name || device?.id || 'printer';
+  console.log(`[Bluetooth send] time=${new Date().toISOString()} bytes=${data.length} device=${deviceLabel}`);
   onProgress({ sent: 0, total: data.length, elapsedMs: 0 });
 
   while (offset < data.length) {
     const remaining = data.length - offset;
-    let chunk = data.slice(offset, offset + Math.min(chunkSize, remaining));
+    const chunk = data.slice(offset, offset + Math.min(chunkSize, remaining));
     try {
       await writeChunk(characteristic, chunk);
     } catch (error) {
-      if (chunkSize > 100) {
-        chunkSize = 100;
-      } else if (chunkSize > 20) {
-        chunkSize = 20;
-      } else {
-        if (device.gatt.connected) throw error;
-      }
-      if (!device.gatt.connected) await reconnect(device);
-      continue;
+      console.error(`[Bluetooth send failed] time=${new Date().toISOString()} bytes=${data.length} sent=${offset} device=${deviceLabel}`, error);
+      throw error;
     }
     offset += chunk.length;
-    successfulWrites += 1;
     onProgress({ sent: offset, total: data.length, elapsedMs: Date.now() - startedAt });
-    if (successfulWrites >= 8 && chunkSize < 180) {
-      chunkSize = chunkSize === 100 ? 180 : 100;
-      successfulWrites = 0;
-    }
-    if (offset < data.length) await wait(options.delayMs === undefined ? 2 : Math.min(10, Math.max(0, Number(options.delayMs) || 0)));
   }
+  console.log(`[Bluetooth send complete] time=${new Date().toISOString()} bytes=${offset} device=${deviceLabel}`);
   return { sent: offset, total: data.length, elapsedMs: Date.now() - startedAt };
 }
 

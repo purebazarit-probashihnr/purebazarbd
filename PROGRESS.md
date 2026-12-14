@@ -851,6 +851,11 @@
 	- Decisions: Render a separate body-level receipt portal for printing; keep the modal preview intact and print only the visible invoice/barcode container at the selected paper width.
 	- Validation: Receipt print stylesheet tests pass (2/2); frontend production build passes.
 
+- [x] BT-1 Bluetooth TSPL bitmap print
+	- Files: `frontend/src/services/bluetooth-raster-print.cjs`, `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/common/bluetooth-print-button.jsx`, and focused Bluetooth/printer byte tests.
+	- Decisions: Bluetooth labels use TSPL `DIRECTION 1` plus `BITMAP` output aligned to the USB label coordinates and existing X/Y offsets; `TEXT` and `BARCODE` commands are excluded. Send is immediate on the first tap, with no delay, reconnect resume, or write retry, and every send attempt/result is console logged with ISO time and byte count.
+	- Validation: All 102 frontend tests pass and the frontend production build passes. One 38x25 1-copy raster label payload measures 7688 bytes.
+
 - [x] Label landscape print for 38x25
 	- Files: `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/inventory/barcode-print.css`, and `frontend/tests/barcode-print.test.mjs`.
 	- Decisions: Use named landscape print pages for 38x25 and 32x18 labels, enforce one full-size label per page with horizontal text, and show the browser print orientation/paper guidance.
