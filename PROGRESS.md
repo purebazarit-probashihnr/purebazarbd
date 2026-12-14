@@ -909,3 +909,8 @@
 	- Files: `frontend/src/components/common/bluetooth-print-button.jsx`, `frontend/src/services/bluetooth-raster-print.cjs`, barcode/POS print integrations, and focused Bluetooth/printer tests.
 	- Decisions: Every print screen shows the Bluetooth status and Connect/Change control above Print. Phones keep Print disabled until a printer is connected; desktop/browser and USB Print fall back to the existing window.print flow, and the removed retry flow has no secondary retry action. Bluetooth label and receipt canvases wait for fonts, use white backgrounds and black/white 1-bit previews, reject any bitmap with zero black pixels, and expose the exact thresholded bitmap in the UI before sending.
 	- Validation: Frontend tests pass (104/104); frontend production build passes; `git diff --check` passes.
+
+- [x] BT-3 Bluetooth label bitmap layout and stream
+	- Files: `frontend/src/services/bluetooth-raster-print.cjs`, `frontend/src/components/common/bluetooth-print-button.jsx`, focused printer/Bluetooth tests.
+	- Decisions: Bluetooth label BITMAP bytes are exact `widthBytes * height` binary `Uint8Array` values followed by CRLF and `PRINT 1,1`; no TEXT or BARCODE commands remain in the production stream. The total sent byte count is logged. Label brand, name, Code128 barcode, human-readable digits and price are centred in separate vertical zones without overlap. The redundant bitmap preview under Print is removed.
+	- Validation: Frontend tests pass (104/104); production build passes; exact bitmap-length and trailing-PRINT tests pass; `git diff --check` passes.

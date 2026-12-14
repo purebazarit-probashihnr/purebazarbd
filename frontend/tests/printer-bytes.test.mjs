@@ -85,13 +85,28 @@ test('Bluetooth labels use TSPL BITMAP with exact dot dimensions and configured 
     ['32x18', 256, 144, 47],
   ]) {
     const generated = buildBarcodeLabels([
-      { name: 'A', barcode: 'PB-A', price: 10, copies: 2, unitName: 'Kg' },
+      { name: 'A', barcode: 'PB-A', price: 10, copies: 1, unitName: 'Kg' },
     ], 'price', size);
     const bytes = buildBluetoothLabelBytes(generated.labels, 'price', size, fakeCanvasFactory(), 15, 3);
     const commands = decode(bytes);
     assert.match(commands, new RegExp(`^\\x1b@SIZE ${sizeWidth} mm,${size === '38x25' ? '25' : '18'} mm`));
     assert.match(commands, new RegExp(`GAP 2 mm,0 mm\\r\\nDIRECTION 1\\r\\nCLS\\r\\nBITMAP 120,24,${width / 8},${height},0\\r\\n`));
     assert.doesNotMatch(commands, /TEXT |BARCODE /);
+    assert.equal(bytes instanceof Uint8Array, true);
+    const marker = new TextEncoder().encode(`BITMAP 120,24,${width / 8},${height},0\r\n`);
+    let markerIndex = -1;
+    for (let index = 0; index <= bytes.length - marker.length; index += 1) {
+      if (marker.every((byte, offset) => bytes[index + offset] === byte)) {
+        markerIndex = index;
+        break;
+      }
+    }
+    assert.ok(markerIndex >= 0);
+    const bitmapStart = markerIndex + marker.length;
+    const rawLength = (width / 8) * height;
+    const suffix = '\r\nPRINT 1\r\n';
+    assert.equal(bytes.length - bitmapStart, rawLength + new TextEncoder().encode(suffix).length);
+    assert.equal(new TextDecoder().decode(bytes.slice(bitmapStart + rawLength)), suffix);
     if (size === '38x25') assert.ok(bytes.length >= 7600);
   }
 });

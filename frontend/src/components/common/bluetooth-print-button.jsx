@@ -16,28 +16,6 @@ const STATUS_DOT_CLASSES = {
   lost: 'bg-red-500',
 };
 
-function ExactBitmapPreview({ preview }) {
-  const canvasRef = useRef(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !preview?.rgba) return;
-    canvas.width = preview.width;
-    canvas.height = preview.height;
-    const context = canvas.getContext('2d');
-    if (!context) return;
-    context.putImageData(new ImageData(preview.rgba.slice(), preview.width, preview.height), 0, 0);
-  }, [preview]);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      className="h-auto max-h-28 max-w-full border border-slate-300 bg-white"
-      aria-label="Exact 1-bit bitmap preview"
-    />
-  );
-}
-
 export default function BluetoothPrintButton({
   contentMode,
   buildBytes,
@@ -52,7 +30,6 @@ export default function BluetoothPrintButton({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [bitmapPreviews, setBitmapPreviews] = useState([]);
   const [isPhone, setIsPhone] = useState(false);
   const managerRef = useRef(null);
 
@@ -128,15 +105,12 @@ export default function BluetoothPrintButton({
     setBusy(true);
     setNotice('Sending...');
     setError('');
-    setBitmapPreviews([]);
     try {
       if (document?.fonts?.ready) await document.fonts.ready;
-      const bytes = await buildBytes({
-        onBitmap: (preview) => {
-          setBitmapPreviews((current) => [...current, preview]);
-        },
-      });
+      const bytes = await buildBytes({});
+      if (!(bytes instanceof Uint8Array)) throw new Error('Bluetooth printer output must be a Uint8Array.');
       if (!bytes || bytes.length === 0) throw new Error('There is no printer output to send.');
+      console.log(`[Bluetooth label TSPL] totalBytes=${bytes.length}`);
       await sendBluetoothBytes(connection.device, connection.characteristic, bytes);
       setNotice('Sent to printer');
     } catch (printError) {
@@ -192,13 +166,6 @@ export default function BluetoothPrintButton({
       </button>
       {notice && <p role="status" className="text-sm text-green-700">{notice}</p>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {bitmapPreviews.length > 0 && (
-        <div className="flex max-w-full flex-wrap justify-end gap-2" aria-label="Exact Bluetooth bitmap preview">
-          {bitmapPreviews.map((preview, index) => (
-            <ExactBitmapPreview key={index} preview={preview} />
-          ))}
-        </div>
-      )}
       {settings && (
         <details className="w-full rounded-lg border border-slate-200 px-3 py-2 sm:min-w-72 sm:max-w-md">
           <summary className="cursor-pointer text-sm font-medium text-slate-700">Printer settings</summary>

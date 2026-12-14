@@ -52,7 +52,8 @@ function encodeRaster(width, height, rgba, threshold = 155) {
 
 function drawCode128(context, value, centerX, y, barHeight) {
   const layout = getCode128Layout(value);
-  const startX = Math.round(centerX - layout.totalModules * 1);
+  const moduleWidth = 2;
+  const startX = Math.round(centerX - (layout.totalModules * moduleWidth) / 2);
   let index = 0;
   while (index < layout.modules.length) {
     const isBar = layout.modules[index];
@@ -65,6 +66,33 @@ function drawCode128(context, value, centerX, y, barHeight) {
     index += 1;
   }
   return layout;
+}
+
+function drawWrappedCenteredText(context, value, centerX, startY, maxWidth, lineHeight, maxLines = 2) {
+  const measureWidth = (text) => (
+    typeof context.measureText === 'function'
+      ? context.measureText(text).width
+      : String(text).length * 8
+  );
+  const words = String(value || '').trim().split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  words.forEach((word) => {
+    const next = line ? `${line} ${word}` : word;
+    if (measureWidth(next) <= maxWidth) {
+      line = next;
+      return;
+    }
+    if (line) lines.push(line);
+    line = word;
+  });
+  if (line) lines.push(line);
+  const visible = lines.slice(0, maxLines);
+  if (lines.length > maxLines) {
+    visible[maxLines - 1] = `${visible[maxLines - 1].replace(/[.]+$/, '')}...`;
+  }
+  visible.forEach((text, index) => context.fillText(text, centerX, startY + index * lineHeight));
+  return visible.length * lineHeight;
 }
 
 function buildBluetoothLabelBytes(labels, labelType, sizeKey, createCanvas, xOffsetMm = 15, yOffsetMm = 3, onBitmap = null) {
@@ -88,24 +116,41 @@ function buildBluetoothLabelBytes(labels, labelType, sizeKey, createCanvas, xOff
     context.fillStyle = '#fff';
     context.fillRect(0, 0, dimensions.width, dimensions.height);
     context.fillStyle = '#000';
-    context.textAlign = 'left';
+    context.textAlign = 'center';
     context.textBaseline = 'top';
 
-    const brandY = size.brandY;
-    const nameY = size.nameY;
-    const barY = size.barY;
-    const barHeight = size.barH;
-    context.font = sizeKey === '50x30' ? '700 24px Arial' : '700 28px Arial';
-    context.fillText('PureBazar', size.x, brandY);
-    context.font = sizeKey === '32x18' ? '700 16px Arial' : '700 20px Arial';
-    context.fillText(label.displayName || label.name, size.x, nameY, dimensions.width - size.x - 8);
+    const compact = sizeKey === '32x18';
+    const large = sizeKey === '50x30';
+    const brandY = compact ? 4 : large ? 8 : 7;
+    const nameY = compact ? 22 : large ? 36 : 30;
+    const barY = compact ? 52 : large ? 100 : 72;
+    const barHeight = compact ? 42 : large ? 82 : 66;
+    context.font = large ? '700 24px Arial' : compact ? '700 14px Arial' : '700 18px Arial';
+    context.fillText('PureBazar', dimensions.width / 2, brandY);
+
+    context.font = compact ? '700 13px Arial' : large ? '700 20px Arial' : '700 16px Arial';
+    drawWrappedCenteredText(
+      context,
+      label.displayName || label.name,
+      dimensions.width / 2,
+      nameY,
+      dimensions.width - (compact ? 24 : 32),
+      compact ? 13 : 19,
+      compact ? 2 : 2,
+    );
 
     drawCode128(context, label.barcode, dimensions.width / 2, barY, barHeight);
+    context.font = compact ? '700 10px Arial' : '700 12px Arial';
+    context.fillText(label.barcode, dimensions.width / 2, barY + barHeight + (compact ? 3 : 5));
 
     if (labelType === 'price') {
-      context.font = '700 18px Arial';
-      if (label.originalPrice) context.fillText(`BDT ${label.originalPrice}`, size.x, size.origY);
-      context.fillText(`BDT ${label.price}`, label.originalPrice ? size.priceX : size.x, size.priceY);
+      context.font = compact ? '700 12px Arial' : large ? '700 22px Arial' : '700 18px Arial';
+      const priceY = compact ? 116 : large ? 198 : 166;
+      if (label.originalPrice) {
+        context.fillText(`BDT ${label.originalPrice}  /  BDT ${label.price}`, dimensions.width / 2, priceY);
+      } else {
+        context.fillText(`BDT ${label.price}`, dimensions.width / 2, priceY);
+      }
     }
 
     const image = context.getImageData(0, 0, dimensions.width, dimensions.height);
@@ -138,8 +183,12 @@ function buildBluetoothLabelBytes(labels, labelType, sizeKey, createCanvas, xOff
     if (typeof onBitmap === 'function') {
       onBitmap({ canvas, width: dimensions.width, height: dimensions.height, rgba: image.data });
     }
+    const bitmapBytes = Uint8Array.from(bitmap);
+    if (bitmapBytes.length !== bytesPerRow * dimensions.height) {
+      throw new Error(`Invalid label bitmap length: expected ${bytesPerRow * dimensions.height}, received ${bitmapBytes.length}.`);
+    }
     const header = textBytes(`SIZE ${sizeWidthMm} mm,${size.height} mm\r\nGAP 2 mm,0 mm\r\nDIRECTION 1\r\nCLS\r\nBITMAP ${xOffsetDots},${yOffsetDots},${bytesPerRow},${dimensions.height},0\r\n`);
-    jobs.push(concat([header, Uint8Array.from(bitmap), textBytes('\r\nPRINT 1\r\n')]));
+    jobs.push(concat([header, bitmapBytes, textBytes('\r\nPRINT 1\r\n')]));
   });
   return concat([Uint8Array.of(ESC, 0x40), ...jobs]);
 }
