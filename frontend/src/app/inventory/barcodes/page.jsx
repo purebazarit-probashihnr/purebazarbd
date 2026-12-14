@@ -7,11 +7,9 @@ import BarcodeGraphic from '@/components/inventory/barcode-graphic';
 import { DEFAULT_LABEL_SIZE, LABEL_SIZES, buildBarcodeLabels, getLabelNameClass } from '@/services/barcodeEngine';
 import { getUnitOptions } from '@/services/barcodeUnits';
 import { getProducts } from '@/services/inventory';
-import { downloadOutput, printESC } from '@/utils/print-esc';
 import { T } from '@/i18n/language-provider';
 import useToastMessages from '@/hooks/use-toast-messages';
 import CameraBarcodeScanner from '@/components/common/camera-barcode-scanner';
-import { buildBluetoothLabelBytes } from '@/services/bluetooth-raster-print.cjs';
 import BluetoothPrintButton from '@/components/common/bluetooth-print-button';
 import '../barcode-print.css';
 
@@ -25,8 +23,6 @@ export default function BarcodesPage() {
   const [labelType, setLabelType] = useState('price');
   const [sizeKey, setSizeKey] = useState(DEFAULT_LABEL_SIZE);
   const [horizontalOffset, setHorizontalOffset] = useState('2');
-  const [bluetoothXOffset, setBluetoothXOffset] = useState('15');
-  const [bluetoothYOffset, setBluetoothYOffset] = useState('3');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -39,41 +35,12 @@ export default function BarcodesPage() {
     if (Number.isFinite(parsedOffset)) setHorizontalOffset(String(Math.min(20, Math.max(-20, parsedOffset))));
   }, []);
 
-  useEffect(() => {
-    const storedX = window.localStorage.getItem('purebazar-bluetooth-label-x-offset-mm');
-    const storedY = window.localStorage.getItem('purebazar-bluetooth-label-y-offset-mm');
-    if (storedX !== null) {
-      const parsedX = Number(storedX);
-      if (Number.isFinite(parsedX)) setBluetoothXOffset(String(Math.min(20, Math.max(-20, parsedX))));
-    }
-    if (storedY !== null) {
-      const parsedY = Number(storedY);
-      if (Number.isFinite(parsedY)) setBluetoothYOffset(String(Math.min(20, Math.max(-20, parsedY))));
-    }
-  }, []);
-
   function updateHorizontalOffset(event) {
     const nextOffset = event.target.value;
     setHorizontalOffset(nextOffset);
     const parsedOffset = Number(nextOffset);
     if (nextOffset !== '' && Number.isFinite(parsedOffset)) {
       window.localStorage.setItem('purebazar-label-horizontal-offset-mm', String(Math.min(20, Math.max(-20, parsedOffset))));
-    }
-
-    function updateBluetoothOffset(axis, event) {
-      const value = event.target.value;
-      const parsed = Number(value);
-      if (axis === 'x') {
-        setBluetoothXOffset(value);
-        if (value !== '' && Number.isFinite(parsed)) {
-          window.localStorage.setItem('purebazar-bluetooth-label-x-offset-mm', String(Math.min(20, Math.max(-20, parsed))));
-        }
-      } else {
-        setBluetoothYOffset(value);
-        if (value !== '' && Number.isFinite(parsed)) {
-          window.localStorage.setItem('purebazar-bluetooth-label-y-offset-mm', String(Math.min(20, Math.max(-20, parsed))));
-        }
-      }
     }
   }
 
@@ -140,39 +107,6 @@ export default function BarcodesPage() {
 
   function updateItem(key, changes) {
     setQueue((current) => current.map((entry) => entry.key === key ? { ...entry, ...changes } : entry));
-  }
-
-  function exportOutput(format) {
-    if (!generated) return;
-    if (format === 'tspl') {
-      downloadOutput(generated.tspl, 'purebazar-labels.tspl', 'text/plain;charset=utf-8');
-    } else {
-      downloadOutput(generated.escPos, 'purebazar-labels-escpos.bin', 'application/octet-stream');
-    }
-  }
-
-  async function sendTsplToPrinter() {
-    if (!generated) return;
-    setError('');
-    setNotice('');
-    try {
-      await printESC(new TextEncoder().encode(generated.tspl));
-      setNotice('TSPL labels sent to the selected Xprinter.');
-    } catch (printError) {
-      setError(printError.message || 'Unable to print TSPL labels.');
-    }
-  }
-
-  async function sendToPrinter() {
-    if (!generated) return;
-    setError('');
-    setNotice('');
-    try {
-      await printESC(generated.escPos);
-      setNotice('ESC/POS labels sent to the selected serial printer.');
-    } catch (printError) {
-      setError(printError.message || 'Unable to print ESC/POS labels.');
-    }
   }
 
   function printLabels() {
@@ -258,33 +192,8 @@ export default function BarcodesPage() {
               contentMode="label"
               disabled={!generated}
               onUsbPrint={printLabels}
-              buildBytes={(options) => buildBluetoothLabelBytes(
-                generated.labels,
-                labelType,
-                sizeKey,
-                (canvasWidth, canvasHeight) => {
-                  const canvas = document.createElement('canvas');
-                  canvas.width = canvasWidth;
-                  canvas.height = canvasHeight;
-                  return canvas;
-                },
-                Number.isFinite(Number(bluetoothXOffset)) ? Number(bluetoothXOffset) : 15,
-                Number.isFinite(Number(bluetoothYOffset)) ? Number(bluetoothYOffset) : 3,
-                options?.onBitmap,
-              )}
+              buildBytes={() => new TextEncoder().encode(generated.tspl)}
               label="Print"
-              settings={(
-                <>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Input label="Bluetooth X offset (mm)" name="bluetoothXOffset" type="number" min="-20" max="20" step="0.1" value={bluetoothXOffset} onChange={(event) => updateBluetoothOffset('x', event)} />
-                    <Input label="Bluetooth Y offset (mm)" name="bluetoothYOffset" type="number" min="-20" max="20" step="0.1" value={bluetoothYOffset} onChange={(event) => updateBluetoothOffset('y', event)} />
-                  </div>
-                  <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={() => exportOutput('tspl')}>Export TSPL</Button>
-                  <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={sendTsplToPrinter}>Print TSPL (Xprinter)</Button>
-                  <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={() => exportOutput('escpos')}>Export ESC/POS</Button>
-                  <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={sendToPrinter}>Print ESC/POS</Button>
-                </>
-              )}
             />
           </div>
           <p className="mt-2 text-xs text-slate-600">Set Orientation to Landscape and Paper to 38 x 25 mm</p>

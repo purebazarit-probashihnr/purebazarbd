@@ -228,31 +228,58 @@ function getLabelPageSize(sizeKey) {
   return `${width}mm ${height}mm`;
 }
 
+function wrapTsplName(value, columns) {
+  const words = safeText(value).trim().split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  words.forEach((word) => {
+    const next = line ? `${line} ${word}` : word;
+    if (next.length <= columns) {
+      line = next;
+    } else {
+      if (line) lines.push(line);
+      line = word.length <= columns ? word : word.slice(0, columns);
+    }
+  });
+  if (line) lines.push(line);
+  const visible = lines.slice(0, 2);
+  if (lines.length > 2) visible[1] = `${visible[1].replace(/[.]+$/, '')}...`;
+  return visible.length ? visible : [''];
+}
+
 function buildTspl(labels, size) {
   const barX = 16;
-  return labels.map(({ name, barcode, price, originalPrice }) => [
-    `SIZE ${size.width} mm,${size.height} mm`,
-    'GAP 2 mm,0 mm',
-    'CLS',
-    `TEXT ${size.x},${size.brandY},"${size.key === '50x30' ? '3' : '0'}",0,1,1,"${BRAND_NAME}"`,
-    `TEXT ${size.x},${size.nameY},"0",0,1,1,"${name}"`,
-    `BARCODE ${barX},${size.barY},"128",${size.barH},1,0,2,2,"${barcode}"`,
-    ...(originalPrice ? [
-      `TEXT ${size.x},${size.origY},"0",0,1,1,"BDT ${originalPrice}"`,
-      `BAR ${size.x},${size.origY + 8},${(originalPrice.length + 4) * 8},2`,
-    ] : []),
-    ...(price ? [`TEXT ${originalPrice ? size.priceX : size.x},${size.priceY},"0",0,1,1,"BDT ${price}"`] : []),
-    'PRINT 1',
-  ].join('\r\n')).join('\r\n');
+  const nameColumns = size.key === '32x18' ? 16 : size.key === '38x25' ? 20 : 24;
+  return labels.map(({ name, barcode, price, originalPrice }) => {
+    const nameLines = wrapTsplName(name, nameColumns);
+    return [
+      `SIZE ${size.width} mm,${size.height} mm`,
+      'GAP 2 mm,0 mm',
+      'CLS',
+      `TEXT ${size.x},${size.brandY},"${size.key === '50x30' ? '3' : '0'}",0,1,1,"${BRAND_NAME}"`,
+      ...nameLines.map((line, index) => (
+        `TEXT ${size.x},${size.nameY + (index * (size.key === '32x18' ? 14 : 16))},"0",0,1,1,"${line}"`
+      )),
+      `BARCODE ${barX},${size.barY},"128",${size.barH},1,0,2,2,"${barcode}"`,
+      ...(originalPrice ? [
+        `TEXT ${size.x},${size.origY},"0",0,1,1,"BDT ${originalPrice}"`,
+        `BAR ${size.x},${size.origY + 8},${(originalPrice.length + 4) * 8},2`,
+      ] : []),
+      ...(price ? [`TEXT ${originalPrice ? size.priceX : size.x},${size.priceY},"0",0,1,1,"BDT ${price}"`] : []),
+      'PRINT 1',
+    ].join('\r\n');
+  }).join('\r\n');
 }
 
 function buildTsplBytes(items, labelType = 'price', sizeKey = DEFAULT_LABEL_SIZE) {
   const size = getLabelSize(sizeKey);
   if (!Array.isArray(items) || items.length === 0) throw new Error('Select at least one product to print.');
   const barX = 16;
+  const nameColumns = sizeKey === '32x18' ? 16 : sizeKey === '38x25' ? 20 : 24;
   const jobs = items.map((item) => {
     const [label] = normalizeLabels([item], labelType);
     const copies = Number(item.copies ?? 1);
+    const nameLines = wrapTsplName(label.name, nameColumns);
     return [
       `SIZE ${size.width} mm,${size.height} mm`,
       'GAP 2 mm,0 mm',
@@ -260,7 +287,9 @@ function buildTsplBytes(items, labelType = 'price', sizeKey = DEFAULT_LABEL_SIZE
       'CLS',
       `BARCODE ${barX},${size.barY},"128",${size.barH},1,0,2,2,"${label.barcode}"`,
       `TEXT ${size.x},${size.brandY},"${size.key === '50x30' ? '3' : '0'}",0,1,1,"${BRAND_NAME}"`,
-      `TEXT ${size.x},${size.nameY},"0",0,1,1,"${label.name}"`,
+      ...nameLines.map((line, index) => (
+        `TEXT ${size.x},${size.nameY + (index * (sizeKey === '32x18' ? 14 : 16))},"0",0,1,1,"${line}"`
+      )),
       ...(label.originalPrice ? [
         `TEXT ${size.x},${size.origY},"0",0,1,1,"BDT ${label.originalPrice}"`,
         `BAR ${size.x},${size.origY + 8},${(label.originalPrice.length + 4) * 8},2`,

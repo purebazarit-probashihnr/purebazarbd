@@ -22,11 +22,8 @@ test('batch settings, empty state, and queued items fit and stack on mobile', ()
   assert.match(page, /className="flex w-full min-w-0 flex-col gap-3 [^"]+ sm:grid sm:grid-cols-2 sm:items-end"/);
 });
 
-test('all batch print and export actions are full width on mobile', () => {
+test('the batch keeps one full-width Print action and no extra export actions', () => {
   assert.match(page, /className="barcode-actions mt-4 flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end"/);
-  for (const action of ['Export TSPL', 'Print TSPL (Xprinter)', 'Export ESC/POS', 'Print ESC/POS']) {
-    const line = page.split('\n').find((entry) => entry.includes(`>${action}</Button>`));
-    assert.ok(line, action);
-    assert.match(line, /className="[^"]*\bw-full\b[^"]*\bsm:w-auto\b/);
-  }
+  assert.equal((page.match(/label="Print"/g) || []).length, 1);
+  assert.doesNotMatch(page, /Export TSPL|Print TSPL \(Xprinter\)|Export ESC\/POS|Print ESC\/POS/);
 });

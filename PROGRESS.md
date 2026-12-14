@@ -914,3 +914,7 @@
 	- Files: `frontend/src/services/bluetooth-raster-print.cjs`, `frontend/src/components/common/bluetooth-print-button.jsx`, focused printer/Bluetooth tests.
 	- Decisions: Bluetooth label BITMAP bytes are exact `widthBytes * height` binary `Uint8Array` values followed by CRLF and `PRINT 1,1`; no TEXT or BARCODE commands remain in the production stream. The total sent byte count is logged. Label brand, name, Code128 barcode, human-readable digits and price are centred in separate vertical zones without overlap. The redundant bitmap preview under Print is removed.
 	- Validation: Frontend tests pass (104/104); production build passes; exact bitmap-length and trailing-PRINT tests pass; `git diff --check` passes.
+- [x] BT-4 Revert Bluetooth labels to native TSPL
+	- Files: `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/services/barcodeEngine.js`, and focused barcode/printer tests.
+	- Decisions: Bluetooth labels use the proven native TSPL `TEXT` and `BARCODE` stream instead of BITMAP; product names wrap across at most two TSPL TEXT lines. Keep one Connect Bluetooth control and one Print action, remove bitmap offsets and extra export/serial print actions from the barcode page.
+	- Validation: Frontend tests pass (103/103); frontend production build passes; `git diff --check` passes.

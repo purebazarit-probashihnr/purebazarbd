@@ -79,70 +79,21 @@ test('TSPL uses the configured dimensions for both supported thermal labels', ()
   assert.match(decode(buildTsplBytes(item, 'price', '32x18')), /^SIZE 32 mm,18 mm/);
 });
 
-test('Bluetooth labels use TSPL BITMAP with exact dot dimensions and configured offsets', () => {
-  for (const [size, width, height, sizeWidth] of [
-    ['38x25', 304, 200, 53],
-    ['32x18', 256, 144, 47],
-  ]) {
-    const generated = buildBarcodeLabels([
-      { name: 'A', barcode: 'PB-A', price: 10, copies: 1, unitName: 'Kg' },
-    ], 'price', size);
-    const bytes = buildBluetoothLabelBytes(generated.labels, 'price', size, fakeCanvasFactory(), 15, 3);
-    const commands = decode(bytes);
-    assert.match(commands, new RegExp(`^\\x1b@SIZE ${sizeWidth} mm,${size === '38x25' ? '25' : '18'} mm`));
-    assert.match(commands, new RegExp(`GAP 2 mm,0 mm\\r\\nDIRECTION 1\\r\\nCLS\\r\\nBITMAP 120,24,${width / 8},${height},0\\r\\n`));
-    assert.doesNotMatch(commands, /TEXT |BARCODE /);
-    assert.equal(bytes instanceof Uint8Array, true);
-    const marker = new TextEncoder().encode(`BITMAP 120,24,${width / 8},${height},0\r\n`);
-    let markerIndex = -1;
-    for (let index = 0; index <= bytes.length - marker.length; index += 1) {
-      if (marker.every((byte, offset) => bytes[index + offset] === byte)) {
-        markerIndex = index;
-        break;
-      }
-    }
-    assert.ok(markerIndex >= 0);
-    const bitmapStart = markerIndex + marker.length;
-    const rawLength = (width / 8) * height;
-    const suffix = '\r\nPRINT 1\r\n';
-    assert.equal(bytes.length - bitmapStart, rawLength + new TextEncoder().encode(suffix).length);
-    assert.equal(new TextDecoder().decode(bytes.slice(bitmapStart + rawLength)), suffix);
-    if (size === '38x25') assert.ok(bytes.length >= 7600);
+test('Bluetooth labels use native TSPL TEXT and BARCODE commands with two name lines', () => {
+  for (const size of ['38x25', '32x18']) {
+    const item = [{
+      name: 'Organic Herbal Hair Oil Natural Ingredients',
+      barcode: 'PB-A',
+      price: 10,
+      copies: 1,
+    }];
+    const commands = decode(buildTsplBytes(item, 'price', size));
+    assert.match(commands, /^SIZE \d+ mm,\d+ mm\r\nGAP 2 mm,0 mm\r\nDIRECTION 1\r\nCLS\r\nBARCODE /);
+    assert.match(commands, /TEXT .*"PureBazar"/);
+    assert.match(commands, /BARCODE 16,/);
+    assert.doesNotMatch(commands, /BITMAP |GS v 0/);
+    assert.equal((commands.match(/^TEXT /gm) || []).length >= 2, true);
   }
-});
-
-test('Bluetooth labels reject blank canvases and expose the exact 1-bit preview', () => {
-  const generated = buildBarcodeLabels([
-    { name: 'A', barcode: 'PB-A', price: 10, copies: 1 },
-  ], 'barcode', '38x25');
-  const blankFactory = (width, height) => {
-    const pixels = new Uint8ClampedArray(width * height * 4);
-    pixels.fill(255);
-    return {
-      width,
-      height,
-      getContext: () => ({
-        fillStyle: '#fff',
-        textAlign: 'left',
-        textBaseline: 'top',
-        font: '',
-        fillRect() {},
-        fillText() {},
-        getImageData: () => ({ data: pixels }),
-      }),
-    };
-  };
-  assert.throws(
-    () => buildBluetoothLabelBytes(generated.labels, 'barcode', '38x25', blankFactory),
-    /no black pixels/,
-  );
-
-  const previews = [];
-  buildBluetoothLabelBytes(generated.labels, 'barcode', '38x25', fakeCanvasFactory(), 15, 3, (preview) => previews.push(preview));
-  assert.equal(previews.length, 1);
-  assert.equal(previews[0].width, 304);
-  assert.equal(previews[0].height, 200);
-  assert.ok(previews[0].rgba.some((channel, index) => index % 4 !== 3 && channel === 0));
 });
 
 test('Bluetooth receipts are 576-dot GS v0 rasters in 24-row bands', () => {
