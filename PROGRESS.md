@@ -885,6 +885,11 @@
 	- Decisions: Browser label content remains centred and uses `--label-offset-x` with a 2 mm default; the Barcode & Labels page persists the optional horizontal offset in localStorage; printed barcode digits are at least 6 pt. TSPL bytes and printer output remain unchanged, and each label copy retains exactly one print page.
 	- Validation: Focused barcode browser-print tests pass (4/4); frontend production build passes.
 
+- [x] one print button over usb and bluetooth
+	- Files: `frontend/src/components/common/bluetooth-print-button.jsx`, Barcode & Labels page, receipt invoice modal, and focused print/Bluetooth tests.
+	- Decisions: One primary Print button routes to a connected Bluetooth printer or the existing USB browser print dialog; exports and legacy TSPL/ESC/POS actions remain inside collapsed Printer settings. Bluetooth labels reuse the existing USB TSPL bytes, while receipts reuse the existing 58/80 mm ESC/POS builder.
+	- Validation: The three targeted label/printer/receipt test files pass (19 tests); the frontend production build passes once. No migration was run.
+
 - [x] barcode code128 for scanning
 	- Files: `frontend/src/services/barcodeEngine.js`, `frontend/src/components/inventory/barcode-graphic.jsx`, `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/app/inventory/barcode-print.css`, `frontend/src/app/globals.css`, and focused barcode/printer tests.
 	- Decisions: 38x25 and 32x18 label barcodes use Code128 for browser, TSPL, and ESC/POS output; browser SVG modules are 0.25 mm (2 dots at 203 dpi), merge into exact integer-width bar runs, include 8 modules (2 mm) of quiet zone per side, and keep 6 pt human-readable digits. Numeric codes use Code128 C encoding; 38x25 bars are 10 mm high and 32x18 bars are 7 mm high. Product names remain clamped to two lines and the persisted horizontal offset is unchanged.

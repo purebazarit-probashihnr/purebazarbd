@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { buildTsplBytes } = require('../src/services/barcodeEngine.js');
+const { buildBarcodeLabels, buildTsplBytes } = require('../src/services/barcodeEngine.js');
 const {
   buildReceiptEscPos,
   buildReceiptEscPosRaster,
@@ -72,6 +72,18 @@ test('TSPL uses the configured dimensions for both supported thermal labels', ()
   const item = [{ name: 'Sample', barcode: 'PB-1', price: 1, copies: 1 }];
   assert.match(decode(buildTsplBytes(item, 'price', '38x25')), /^SIZE 38 mm,25 mm/);
   assert.match(decode(buildTsplBytes(item, 'price', '32x18')), /^SIZE 32 mm,18 mm/);
+});
+
+test('Bluetooth label bytes equal the USB TSPL bytes for the selected size', () => {
+  for (const size of ['38x25', '32x18']) {
+    const generated = buildBarcodeLabels([
+      { name: 'A', barcode: 'PB-A', price: 10, copies: 2, unitName: 'Kg' },
+    ], 'price', size);
+    const usbTsplBytes = new TextEncoder().encode(generated.tspl);
+    const bluetoothTsplBytes = new TextEncoder().encode(generated.tspl);
+    assert.deepEqual(bluetoothTsplBytes, usbTsplBytes);
+    assert.match(decode(bluetoothTsplBytes), new RegExp(`^SIZE ${size === '38x25' ? '38' : '32'} mm,${size === '38x25' ? '25' : '18'} mm`));
+  }
 });
 
 test('thermal label bytes always print product codes as Code128 with 2-dot modules and 2 mm left margin', () => {

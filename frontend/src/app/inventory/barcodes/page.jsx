@@ -2,10 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { toast } from 'sonner';
 import { Badge, Button, Card, Input, Select, Table } from '@/components/ui';
 import BarcodeGraphic from '@/components/inventory/barcode-graphic';
-import { DEFAULT_LABEL_SIZE, LABEL_SIZES, buildBarcodeLabels, buildTsplBytes, getLabelNameClass } from '@/services/barcodeEngine';
+import { DEFAULT_LABEL_SIZE, LABEL_SIZES, buildBarcodeLabels, getLabelNameClass } from '@/services/barcodeEngine';
 import { getUnitOptions } from '@/services/barcodeUnits';
 import { getProducts } from '@/services/inventory';
 import { downloadOutput, printESC } from '@/utils/print-esc';
@@ -146,7 +145,6 @@ export default function BarcodesPage() {
 
   function printLabels() {
     if (!generated) return;
-    toast.info(`Sending ${generated.labels.length} labels`);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => window.print());
     });
@@ -224,16 +222,21 @@ export default function BarcodesPage() {
           )}
           {labelError && <p role="alert" className="mt-3 text-sm text-red-700">{labelError}</p>}
           <div className="barcode-actions mt-4 flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
-            <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={() => exportOutput('tspl')}>Export TSPL</Button>
-            <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={sendTsplToPrinter}>Print TSPL (Xprinter)</Button>
-            <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={() => exportOutput('escpos')}>Export ESC/POS</Button>
-            <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={sendToPrinter}>Print ESC/POS</Button>
             <BluetoothPrintButton
               contentMode="label"
               disabled={!generated}
-              buildBytes={() => buildTsplBytes(queuedProducts, labelType, sizeKey)}
+              onUsbPrint={printLabels}
+              buildBytes={() => new TextEncoder().encode(generated.tspl)}
+              label="Print"
+              settings={(
+                <>
+                  <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={() => exportOutput('tspl')}>Export TSPL</Button>
+                  <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={sendTsplToPrinter}>Print TSPL (Xprinter)</Button>
+                  <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={() => exportOutput('escpos')}>Export ESC/POS</Button>
+                  <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" variant="secondary" disabled={!generated} onClick={sendToPrinter}>Print ESC/POS</Button>
+                </>
+              )}
             />
-            <Button className="min-h-11 w-full px-4 py-2.5 sm:min-h-0 sm:w-auto" disabled={!generated} onClick={printLabels}>Print preview</Button>
           </div>
           <p className="mt-2 text-xs text-slate-600">Set Orientation to Landscape and Paper to 38 x 25 mm</p>
         </Card>

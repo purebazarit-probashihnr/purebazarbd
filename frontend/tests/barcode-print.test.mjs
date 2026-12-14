@@ -9,6 +9,7 @@ const page = readFileSync(new URL('../src/app/inventory/barcodes/page.jsx', impo
 const printCss = readFileSync(new URL('../src/app/inventory/barcode-print.css', import.meta.url), 'utf8');
 const globalCss = readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8');
 const barcodeGraphic = readFileSync(new URL('../src/components/inventory/barcode-graphic.jsx', import.meta.url), 'utf8');
+const bluetoothButton = readFileSync(new URL('../src/components/common/bluetooth-print-button.jsx', import.meta.url), 'utf8');
 
 test('browser label pages match total copies and keep batch order', () => {
   const generated = buildBarcodeLabels([
@@ -22,7 +23,9 @@ test('browser label pages match total copies and keep batch order', () => {
   assert.deepEqual(generated.labels.slice(10).map((label) => label.name), Array(5).fill('B'));
   assert.ok(pageBreaks, 'each label card starts its own print page');
   assert.match(printCss, /\.label-card:last-child \{ break-after: auto; page-break-after: auto; \}/);
-  assert.match(page, /Sending \$\{generated\.labels\.length\} labels/);
+  assert.equal((page.match(/label="Print"/g) || []).length, 1);
+  assert.match(bluetoothButton, /<summary[^>]*>Printer settings<\/summary>/);
+  assert.match(page, /new TextEncoder\(\)\.encode\(generated\.tspl\)/);
 });
 
 test('browser page size matches the selected 38x25 and 32x18 labels', () => {

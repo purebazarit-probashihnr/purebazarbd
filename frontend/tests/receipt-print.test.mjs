@@ -1,9 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { buildReceiptEscPos } = require('../src/services/receipt-escpos.cjs');
 
 const printCss = readFileSync(new URL('../src/components/pos/xprinter-print.css', import.meta.url), 'utf8');
 const invoice = readFileSync(new URL('../src/components/pos/invoice-modal.jsx', import.meta.url), 'utf8');
+const bluetoothButton = readFileSync(new URL('../src/components/common/bluetooth-print-button.jsx', import.meta.url), 'utf8');
 
 test('receipt browser print defines matching width and automatic-height pages', () => {
   assert.match(printCss, /@page receipt-58mm \{ size: 58mm auto; margin: 0; \}/);
@@ -31,4 +36,38 @@ test('receipt browser print uses black bold 80 mm and pixelated exact images', (
   assert.match(printCss, /color: #000 !important;[^}]*opacity: 1 !important;/);
   assert.match(invoice, /prepareReceiptLogo/);
   assert.match(invoice, /canvas\.width = totalModules \* moduleWidth/);
+});
+
+test('receipt modal renders one primary Print button and keeps only printer settings under details', () => {
+  assert.equal((invoice.match(/label="Print"/g) || []).length, 1);
+  assert.doesNotMatch(invoice, />\s*<T>\{"Print Receipt"\}<\/T>\s*</);
+  assert.match(bluetoothButton, /<summary[^>]*>Printer settings<\/summary>/);
+  assert.match(invoice, /buildReceiptEscPos\(receipt, width/);
+});
+
+test('Bluetooth receipt native lines preserve the USB receipt content', () => {
+  const receipt = {
+    orderNumber: 'POS-LINE',
+    soldAt: '2026-12-13T12:00:00.000Z',
+    isReprint: true,
+    lines: [{ productName: 'Tea', quantity: 2, unit: 'PIECE', mrp: 20, total: 40, vatAmount: 2 }],
+    subtotal: 40,
+    vatAmount: 2,
+    grandTotal: 42,
+    payments: [{ method: 'CASH', amount: 42 }],
+  };
+  const canvas = (width, height) => {
+    const canvas = { width, height, getContext: () => ({
+      fillStyle: '', textAlign: '', textBaseline: '', font: '',
+      fillRect() {}, fillText() {}, getImageData: () => ({ data: new Uint8ClampedArray(width * height * 4) }),
+    }) };
+    return canvas;
+  };
+  const decoded = new TextDecoder().decode(buildReceiptEscPos(receipt, '80mm', canvas).bytes);
+  for (const line of ['PureBazar', 'COPY - Reprint', 'Tea', 'VAT: 2.00', 'Subtotal', 'VAT', 'TOTAL (BDT)', 'Cash', 'Thank you for shopping!']) {
+    assert.ok(decoded.includes(line), `missing Bluetooth receipt line: ${line}`);
+  }
+  assert.match(invoice, /Thank you for shopping!/);
+  assert.match(invoice, /TOTAL \(BDT\)/);
+  assert.match(invoice, /COPY - Reprint/);
 });
