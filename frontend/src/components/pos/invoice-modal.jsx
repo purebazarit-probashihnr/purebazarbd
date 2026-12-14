@@ -10,7 +10,7 @@ import { paymentMethodLabel } from '@/services/pos-screen-utils.cjs';
 import { prepareReceiptLogo } from '@/services/receipt-logo';
 import { T } from '@/i18n/language-provider';
 import BluetoothPrintButton from '@/components/common/bluetooth-print-button';
-import { buildBluetoothReceiptBytes } from '@/services/bluetooth-raster-print.cjs';
+import { buildReceiptEscPos } from '@/services/receipt-escpos.cjs';
 import './xprinter-print.css';
 
 const money = (value) => (Math.round((Number(value) + Number.EPSILON) * 100) / 100).toFixed(2);
@@ -165,12 +165,12 @@ export default function InvoiceModal({ receipt, onClose }) {
               } catch {
                 logo = await prepareReceiptLogo(window.PUREBAZAR_RECEIPT_LOGO_PATH).catch(() => null);
               }
-              return buildBluetoothReceiptBytes(receipt, (canvasWidth, canvasHeight) => {
+              return buildReceiptEscPos(receipt, width, (canvasWidth, canvasHeight) => {
                 const canvas = document.createElement('canvas');
                 canvas.width = canvasWidth;
                 canvas.height = canvasHeight;
                 return canvas;
-              }, logo, options?.onBitmap).bytes;
+              }, logo).bytes;
             }}
             settings={(
               <select aria-label="Paper width" value={width} onChange={(event) => setWidth(event.target.value)} className="rounded border border-slate-300 px-2 py-1">

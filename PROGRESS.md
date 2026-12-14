@@ -918,3 +918,8 @@
 	- Files: `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/services/barcodeEngine.js`, and focused barcode/printer tests.
 	- Decisions: Bluetooth labels use the proven native TSPL `TEXT` and `BARCODE` stream instead of BITMAP; product names wrap across at most two TSPL TEXT lines. Keep one Connect Bluetooth control and one Print action, remove bitmap offsets and extra export/serial print actions from the barcode page.
 	- Validation: Frontend tests pass (103/103); frontend production build passes; `git diff --check` passes.
+
+- [x] bluetooth label centring and receipt init
+	- Files: `frontend/src/services/barcodeEngine.js`, `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/services/receipt-escpos.cjs`, `frontend/src/services/webBluetoothPrint.js`, POS invoice integration, and focused barcode/printer/Bluetooth tests.
+	- Decisions: Bluetooth TSPL and USB share the same 38x25/32x18 layout boxes and horizontal offset; name, barcode and price are centred in label width, and Code128 uses the shared 0.25 mm module geometry. English receipts use native ESC/POS text with native bold and Code128, start with `ESC @`, set code page before text, and rasterise only logo/non-ASCII lines. Bluetooth writes at most 100 bytes per chunk, awaits each write and waits 20 ms between chunks.
+	- Validation: Four focused printing/Bluetooth test files pass (33 tests); frontend production build passes once. No database migration was run.

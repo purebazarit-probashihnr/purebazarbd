@@ -192,7 +192,7 @@ test('sending fails once without reconnect or resend when a write rejects', asyn
 
   await assert.rejects(sendBluetoothBytes(device, characteristic, bytes, { delayMs: 0 }), /disconnected/);
   assert.equal(chunks.length, 1);
-  assert.equal(chunks[0].length, 180);
+  assert.equal(chunks[0].length, 100);
 });
 
 test('disconnected status text instructs the user to connect', () => {
@@ -216,6 +216,24 @@ test('write uses writeWithoutResponse first and honors an exposed MTU chunk limi
   assert.equal(writes[0][0], 'without-response');
   assert.equal(writes[0][1], 97);
   assert.ok(writes.every(([method]) => method === 'without-response'));
+});
+
+test('chunker sends every byte in order in chunks of at most 100 bytes', async () => {
+  const writes = [];
+  const device = { gatt: { connected: true } };
+  const characteristic = {
+    properties: { write: true },
+    async writeValueWithResponse(chunk) {
+      writes.push([...chunk]);
+    },
+  };
+  const bytes = Uint8Array.from({ length: 237 }, (_, index) => (index * 7) & 0xff);
+
+  await sendBluetoothBytes(device, characteristic, bytes, { delayMs: 0 });
+
+  assert.deepEqual(writes.flat(), [...bytes]);
+  assert.ok(writes.every((chunk) => chunk.length <= 100));
+  assert.deepEqual(writes.map((chunk) => chunk.length), [100, 100, 37]);
 });
 
 test('print button shows an always-visible status line and has no retry or bitmap preview', () => {

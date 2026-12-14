@@ -42,7 +42,7 @@ test('receipt modal renders one primary Print button and keeps only printer sett
   assert.equal((invoice.match(/label="Print"/g) || []).length, 1);
   assert.doesNotMatch(invoice, />\s*<T>\{"Print Receipt"\}<\/T>\s*</);
   assert.match(bluetoothButton, /<summary[^>]*>Printer settings<\/summary>/);
-  assert.match(invoice, /buildBluetoothReceiptBytes\(receipt/);
+  assert.match(invoice, /buildReceiptEscPos\(receipt, width/);
 });
 
 test('Bluetooth receipt native lines preserve the USB receipt content', () => {

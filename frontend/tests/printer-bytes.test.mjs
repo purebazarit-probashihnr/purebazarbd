@@ -90,9 +90,25 @@ test('Bluetooth labels use native TSPL TEXT and BARCODE commands with two name l
     const commands = decode(buildTsplBytes(item, 'price', size));
     assert.match(commands, /^SIZE \d+ mm,\d+ mm\r\nGAP 2 mm,0 mm\r\nDIRECTION 1\r\nCLS\r\nBARCODE /);
     assert.match(commands, /TEXT .*"PureBazar"/);
-    assert.match(commands, /BARCODE 16,/);
     assert.doesNotMatch(commands, /BITMAP |GS v 0/);
     assert.equal((commands.match(/^TEXT /gm) || []).length >= 2, true);
+  }
+});
+
+test('38x25 and 32x18 Bluetooth TSPL centers all fields inside the shared label layout', () => {
+  const { getLabelLayout, getCode128Layout } = require('../src/services/barcodeEngine.js');
+  for (const sizeKey of ['38x25', '32x18']) {
+    const item = [{ name: 'Centered Product', barcode: '4006381333931', price: 99, copies: 1 }];
+    const commands = decode(buildTsplBytes(item, 'price', sizeKey, 2));
+    const layout = getLabelLayout(sizeKey, 2);
+    const barcode = getCode128Layout('4006381333931');
+    const symbolWidthDots = barcode.totalModules * 2;
+    const expectedBarStart = Math.round(layout.barcode.x - symbolWidthDots / 2) + barcode.quietModules * 2;
+    assert.ok(layout.widthDots === (sizeKey === '38x25' ? 304 : 256));
+    assert.match(commands, new RegExp(`BARCODE ${expectedBarStart},${layout.barcode.y},`));
+    assert.ok(layout.brand.x >= 0 && layout.brand.x <= layout.widthDots);
+    assert.ok(layout.name.x >= 0 && layout.name.x <= layout.widthDots);
+    assert.ok(layout.price.x >= 0 && layout.price.x <= layout.widthDots);
   }
 });
 
@@ -119,10 +135,10 @@ test('Bluetooth receipts are 576-dot GS v0 rasters in 24-row bands', () => {
   assert.deepEqual([...raster.bytes.slice(-5)], [0x0a, 0x0a, 0x1d, 0x56, 0x00]);
 });
 
-test('thermal label bytes always print product codes as Code128 with 2-dot modules and 2 mm left margin', () => {
+test('thermal label bytes always print product codes as Code128 with 2-dot modules', () => {
   const item = [{ name: 'Sample', barcode: '4006381333931', price: 1, copies: 1 }];
   const commands = decode(buildTsplBytes(item, 'barcode', '38x25'));
-  assert.match(commands, /BARCODE 16,\d+,"128",50,1,0,2,2,"4006381333931"/);
+  assert.match(commands, /BARCODE \d+,\d+,"128",50,1,0,2,2,"4006381333931"/);
   assert.doesNotMatch(commands, /EAN13|UPCA|EAN8/);
   const escPos = buildTsplBytes(item, 'barcode', '38x25');
   assert.ok(escPos.length > 0);
@@ -178,6 +194,7 @@ test('English receipt uses native ESC/POS text and a native Code128 barcode unde
   assert.match(decode(result.bytes), /COPY - Reprint/);
   assert.match(decode(result.bytes), /TOTAL \(BDT\)/);
   assert.ok(result.bytes.length < 4096);
+  assert.deepEqual([...result.bytes.slice(0, 2)], [0x1b, 0x40]);
 });
 
 test('58 mm raster selection emits GS L/G S W 384-dot centering commands', () => {

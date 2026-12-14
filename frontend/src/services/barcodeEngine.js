@@ -223,6 +223,23 @@ function getLabelSize(sizeKey) {
   return size;
 }
 
+function getLabelLayout(sizeKey, xOffsetMm = 0) {
+  const size = getLabelSize(sizeKey);
+  const widthDots = size.width * 8;
+  const horizontalOffsetDots = Math.max(-160, Math.min(160, Math.round(Number(xOffsetMm || 0) * 8)));
+  const centerX = (widthDots / 2) + horizontalOffsetDots;
+  return {
+    size,
+    widthDots,
+    horizontalOffsetDots,
+    brand: { x: centerX, y: size.brandY },
+    name: { x: centerX, y: size.nameY, widthDots: widthDots - 16 },
+    barcode: { x: centerX, y: size.barY, heightDots: size.barH },
+    originalPrice: { x: centerX, y: size.origY },
+    price: { x: centerX, y: size.priceY },
+  };
+}
+
 function getLabelPageSize(sizeKey) {
   const { width, height } = getLabelSize(sizeKey);
   return `${width}mm ${height}mm`;
@@ -247,54 +264,67 @@ function wrapTsplName(value, columns) {
   return visible.length ? visible : [''];
 }
 
-function buildTspl(labels, size) {
-  const barX = 16;
+function buildTspl(labels, size, xOffsetMm = 0) {
+  const layout = getLabelLayout(size.key, xOffsetMm);
   const nameColumns = size.key === '32x18' ? 16 : size.key === '38x25' ? 20 : 24;
   return labels.map(({ name, barcode, price, originalPrice }) => {
     const nameLines = wrapTsplName(name, nameColumns);
+    const barcodeLayout = getCode128Layout(barcode);
+    const symbolWidthDots = barcodeLayout.totalModules * 2;
+    const barBoxX = Math.round(layout.barcode.x - (symbolWidthDots / 2));
+    const barStartDots = barBoxX + (barcodeLayout.quietModules * 2);
+    const textX = (text, scale = 1) => Math.max(0, Math.round(layout.name.x - (Array.from(text).length * 8 * scale / 2)));
     return [
       `SIZE ${size.width} mm,${size.height} mm`,
       'GAP 2 mm,0 mm',
       'CLS',
-      `TEXT ${size.x},${size.brandY},"${size.key === '50x30' ? '3' : '0'}",0,1,1,"${BRAND_NAME}"`,
+      `TEXT ${textX(BRAND_NAME, size.key === '50x30' ? 2 : 1)},${layout.brand.y},"${size.key === '50x30' ? '3' : '0'}",0,1,1,"${BRAND_NAME}"`,
       ...nameLines.map((line, index) => (
-        `TEXT ${size.x},${size.nameY + (index * (size.key === '32x18' ? 14 : 16))},"0",0,1,1,"${line}"`
+        `TEXT ${textX(line)},${layout.name.y + (index * (size.key === '32x18' ? 14 : 16))},"0",0,1,1,"${line}"`
       )),
-      `BARCODE ${barX},${size.barY},"128",${size.barH},1,0,2,2,"${barcode}"`,
+      `BARCODE ${barStartDots},${layout.barcode.y},"128",${layout.barcode.heightDots},1,0,2,2,"${barcode}"`,
       ...(originalPrice ? [
-        `TEXT ${size.x},${size.origY},"0",0,1,1,"BDT ${originalPrice}"`,
-        `BAR ${size.x},${size.origY + 8},${(originalPrice.length + 4) * 8},2`,
+        `TEXT ${textX(`BDT ${originalPrice}`)},${layout.originalPrice.y},"0",0,1,1,"BDT ${originalPrice}"`,
+        `BAR ${textX(`BDT ${originalPrice}`)},${layout.originalPrice.y + 8},${Array.from(`BDT ${originalPrice}`).length * 8},2`,
       ] : []),
-      ...(price ? [`TEXT ${originalPrice ? size.priceX : size.x},${size.priceY},"0",0,1,1,"BDT ${price}"`] : []),
+      ...(price ? [`TEXT ${textX(`BDT ${price}`)},${layout.price.y},"0",0,1,1,"BDT ${price}"`] : []),
       'PRINT 1',
     ].join('\r\n');
   }).join('\r\n');
 }
 
-function buildTsplBytes(items, labelType = 'price', sizeKey = DEFAULT_LABEL_SIZE) {
+function buildTsplBytes(items, labelType = 'price', sizeKey = DEFAULT_LABEL_SIZE, xOffsetMm = 0) {
   const size = getLabelSize(sizeKey);
   if (!Array.isArray(items) || items.length === 0) throw new Error('Select at least one product to print.');
-  const barX = 16;
+  const layout = getLabelLayout(sizeKey, xOffsetMm);
   const nameColumns = sizeKey === '32x18' ? 16 : sizeKey === '38x25' ? 20 : 24;
   const jobs = items.map((item) => {
     const [label] = normalizeLabels([item], labelType);
     const copies = Number(item.copies ?? 1);
     const nameLines = wrapTsplName(label.name, nameColumns);
+    const barcodeLayout = getCode128Layout(label.barcode);
+    const symbolWidthDots = barcodeLayout.totalModules * 2;
+    const barBoxX = Math.round(layout.barcode.x - (symbolWidthDots / 2));
+    const barStartDots = barBoxX + (barcodeLayout.quietModules * 2);
+    const textX = (text, scale = 1) => {
+      const widthDots = Array.from(text).length * 8 * scale;
+      return Math.max(0, Math.round(layout.name.x - (widthDots / 2)));
+    };
     return [
       `SIZE ${size.width} mm,${size.height} mm`,
       'GAP 2 mm,0 mm',
       'DIRECTION 1',
       'CLS',
-      `BARCODE ${barX},${size.barY},"128",${size.barH},1,0,2,2,"${label.barcode}"`,
-      `TEXT ${size.x},${size.brandY},"${size.key === '50x30' ? '3' : '0'}",0,1,1,"${BRAND_NAME}"`,
+      `BARCODE ${barStartDots},${layout.barcode.y},"128",${layout.barcode.heightDots},1,0,2,2,"${label.barcode}"`,
+      `TEXT ${textX(BRAND_NAME, size.key === '50x30' ? 2 : 1)},${layout.brand.y},"${size.key === '50x30' ? '3' : '0'}",0,1,1,"${BRAND_NAME}"`,
       ...nameLines.map((line, index) => (
-        `TEXT ${size.x},${size.nameY + (index * (sizeKey === '32x18' ? 14 : 16))},"0",0,1,1,"${line}"`
+        `TEXT ${textX(line)},${layout.name.y + (index * (sizeKey === '32x18' ? 14 : 16))},"0",0,1,1,"${line}"`
       )),
       ...(label.originalPrice ? [
-        `TEXT ${size.x},${size.origY},"0",0,1,1,"BDT ${label.originalPrice}"`,
-        `BAR ${size.x},${size.origY + 8},${(label.originalPrice.length + 4) * 8},2`,
+        `TEXT ${textX(`BDT ${label.originalPrice}`)},${layout.originalPrice.y},"0",0,1,1,"BDT ${label.originalPrice}"`,
+        `BAR ${textX(`BDT ${label.originalPrice}`)},${layout.originalPrice.y + 8},${Array.from(`BDT ${label.originalPrice}`).length * 8},2`,
       ] : []),
-      ...(label.price ? [`TEXT ${label.originalPrice ? size.priceX : size.x},${size.priceY},"0",0,1,1,"BDT ${label.price}"`] : []),
+      ...(label.price ? [`TEXT ${textX(`BDT ${label.price}`)},${layout.price.y},"0",0,1,1,"BDT ${label.price}"`] : []),
       `PRINT ${copies},1`,
     ].join('\r\n');
   });
@@ -325,10 +355,10 @@ function buildEscPos(labels) {
   return new Uint8Array(output);
 }
 
-function buildBarcodeLabels(items, labelType = 'price', sizeKey = DEFAULT_LABEL_SIZE) {
+function buildBarcodeLabels(items, labelType = 'price', sizeKey = DEFAULT_LABEL_SIZE, xOffsetMm = 0) {
   const size = getLabelSize(sizeKey);
   const labels = normalizeLabels(items, labelType);
-  return { labels, size, tspl: buildTspl(labels, size), escPos: buildEscPos(labels) };
+  return { labels, size, tspl: buildTspl(labels, size, xOffsetMm), escPos: buildEscPos(labels) };
 }
 
 module.exports = {
@@ -340,6 +370,7 @@ module.exports = {
   getLabelNameClass,
   getLabelPageSize,
   getLabelSize,
+  getLabelLayout,
   barcodeSourceForEntry,
   getCode128Modules,
   getCode128Layout,

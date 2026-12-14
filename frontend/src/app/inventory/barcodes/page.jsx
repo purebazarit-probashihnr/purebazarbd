@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Badge, Button, Card, Input, Select, Table } from '@/components/ui';
 import BarcodeGraphic from '@/components/inventory/barcode-graphic';
-import { DEFAULT_LABEL_SIZE, LABEL_SIZES, buildBarcodeLabels, getLabelNameClass } from '@/services/barcodeEngine';
+import { DEFAULT_LABEL_SIZE, LABEL_SIZES, buildBarcodeLabels, buildTsplBytes, getLabelNameClass } from '@/services/barcodeEngine';
 import { getUnitOptions } from '@/services/barcodeUnits';
 import { getProducts } from '@/services/inventory';
 import { T } from '@/i18n/language-provider';
@@ -192,7 +192,7 @@ export default function BarcodesPage() {
               contentMode="label"
               disabled={!generated}
               onUsbPrint={printLabels}
-              buildBytes={() => new TextEncoder().encode(generated.tspl)}
+              buildBytes={() => buildTsplBytes(queuedProducts, labelType, sizeKey, Number(horizontalOffset || 0))}
               label="Print"
             />
           </div>

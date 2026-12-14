@@ -143,7 +143,11 @@ function getStartingChunkSize(device, characteristic) {
     device?.gatt?._mtu,
   ];
   const mtu = candidates.find((value) => Number.isInteger(value) && value > 3);
-  return mtu ? Math.min(180, mtu - 3) : 180;
+  return mtu ? Math.min(100, mtu - 3) : 100;
+}
+
+function delay(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
 async function sendBluetoothBytes(device, characteristic, bytes, options = {}) {
@@ -167,6 +171,7 @@ async function sendBluetoothBytes(device, characteristic, bytes, options = {}) {
     }
     offset += chunk.length;
     onProgress({ sent: offset, total: data.length, elapsedMs: Date.now() - startedAt });
+    if (offset < data.length) await delay(options.delayMs === undefined ? 20 : options.delayMs);
   }
   console.log(`[Bluetooth send complete] time=${new Date().toISOString()} bytes=${offset} device=${deviceLabel}`);
   return { sent: offset, total: data.length, elapsedMs: Date.now() - startedAt };
