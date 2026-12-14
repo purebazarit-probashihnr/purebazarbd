@@ -904,3 +904,8 @@
 	- Files: `frontend/src/services/bluetooth-raster-print.cjs`, barcode and POS Bluetooth builders, printer and mobile-layout tests.
 	- Decisions: USB/browser printing is unchanged. Connected Bluetooth labels render the existing shared label content to a one-bit 304x200-dot or 256x144-dot image and send TSPL `BITMAP` only with 0=black; no TSPL `TEXT` or `BARCODE` commands are sent. Label settings add persisted Bluetooth X/Y offsets with defaults of 15 mm and 3 mm, and `SIZE` width includes the X offset. Connected Bluetooth receipts render the same logo, text, table and Code39 barcode to a 576-dot 1-bit raster and send ESC/POS `GS v 0` bands of 24 rows. Barcode bars use whole 2-dot modules with no image interpolation/blur.
 	- Validation: Frontend tests pass (102/102); frontend production build passes once; `git diff --check` passes.
+
+- [x] BT-2 Bluetooth status and blank bitmap guards
+	- Files: `frontend/src/components/common/bluetooth-print-button.jsx`, `frontend/src/services/bluetooth-raster-print.cjs`, barcode/POS print integrations, and focused Bluetooth/printer tests.
+	- Decisions: Every print screen shows the Bluetooth status and Connect/Change control above Print. Phones keep Print disabled until a printer is connected; desktop/browser and USB Print fall back to the existing window.print flow, and the removed retry flow has no secondary retry action. Bluetooth label and receipt canvases wait for fonts, use white backgrounds and black/white 1-bit previews, reject any bitmap with zero black pixels, and expose the exact thresholded bitmap in the UI before sending.
+	- Validation: Frontend tests pass (104/104); frontend production build passes; `git diff --check` passes.

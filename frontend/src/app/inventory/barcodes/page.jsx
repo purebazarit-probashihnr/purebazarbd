@@ -258,7 +258,7 @@ export default function BarcodesPage() {
               contentMode="label"
               disabled={!generated}
               onUsbPrint={printLabels}
-              buildBytes={() => buildBluetoothLabelBytes(
+              buildBytes={(options) => buildBluetoothLabelBytes(
                 generated.labels,
                 labelType,
                 sizeKey,
@@ -270,6 +270,7 @@ export default function BarcodesPage() {
                 },
                 Number.isFinite(Number(bluetoothXOffset)) ? Number(bluetoothXOffset) : 15,
                 Number.isFinite(Number(bluetoothYOffset)) ? Number(bluetoothYOffset) : 3,
+                options?.onBitmap,
               )}
               label="Print"
               settings={(

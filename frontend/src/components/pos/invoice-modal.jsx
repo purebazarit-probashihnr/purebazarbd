@@ -158,7 +158,7 @@ export default function InvoiceModal({ receipt, onClose }) {
             contentMode="receipt"
             onUsbPrint={printReceipt}
             label="Print"
-            buildBytes={async () => {
+            buildBytes={async (options) => {
               let logo = null;
               try {
                 logo = await prepareReceiptLogo('/brand/receipt-logo.png');
@@ -170,7 +170,7 @@ export default function InvoiceModal({ receipt, onClose }) {
                 canvas.width = canvasWidth;
                 canvas.height = canvasHeight;
                 return canvas;
-              }, logo).bytes;
+              }, logo, options?.onBitmap).bytes;
             }}
             settings={(
               <select aria-label="Paper width" value={width} onChange={(event) => setWidth(event.target.value)} className="rounded border border-slate-300 px-2 py-1">

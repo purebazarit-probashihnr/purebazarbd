@@ -96,6 +96,40 @@ test('Bluetooth labels use TSPL BITMAP with exact dot dimensions and configured 
   }
 });
 
+test('Bluetooth labels reject blank canvases and expose the exact 1-bit preview', () => {
+  const generated = buildBarcodeLabels([
+    { name: 'A', barcode: 'PB-A', price: 10, copies: 1 },
+  ], 'barcode', '38x25');
+  const blankFactory = (width, height) => {
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    pixels.fill(255);
+    return {
+      width,
+      height,
+      getContext: () => ({
+        fillStyle: '#fff',
+        textAlign: 'left',
+        textBaseline: 'top',
+        font: '',
+        fillRect() {},
+        fillText() {},
+        getImageData: () => ({ data: pixels }),
+      }),
+    };
+  };
+  assert.throws(
+    () => buildBluetoothLabelBytes(generated.labels, 'barcode', '38x25', blankFactory),
+    /no black pixels/,
+  );
+
+  const previews = [];
+  buildBluetoothLabelBytes(generated.labels, 'barcode', '38x25', fakeCanvasFactory(), 15, 3, (preview) => previews.push(preview));
+  assert.equal(previews.length, 1);
+  assert.equal(previews[0].width, 304);
+  assert.equal(previews[0].height, 200);
+  assert.ok(previews[0].rgba.some((channel, index) => index % 4 !== 3 && channel === 0));
+});
+
 test('Bluetooth receipts are 576-dot GS v0 rasters in 24-row bands', () => {
   const receipt = {
     orderNumber: 'POS-576',

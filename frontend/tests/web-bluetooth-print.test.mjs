@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import bluetoothPrint from '../src/services/webBluetoothPrint.js';
 
 const {
@@ -215,4 +216,16 @@ test('write uses writeWithoutResponse first and honors an exposed MTU chunk limi
   assert.equal(writes[0][0], 'without-response');
   assert.equal(writes[0][1], 97);
   assert.ok(writes.every(([method]) => method === 'without-response'));
+});
+
+test('print button shows an always-visible status line and has no retry flow', () => {
+  const source = readFileSync(new URL('../src/components/common/bluetooth-print-button.jsx', import.meta.url), 'utf8');
+  assert.match(source, /Connect Bluetooth/);
+  assert.match(source, /Change/);
+  assert.match(source, /Bluetooth unavailable/);
+  assert.match(source, /isPhone && available && !connected/);
+  assert.match(source, /if \(typeof onUsbPrint === 'function'\) onUsbPrint\(\)/);
+  assert.match(source, /document\.fonts\.ready/);
+  assert.match(source, /Exact 1-bit bitmap preview/);
+  assert.doesNotMatch(source, /Try again|retryBluetooth/);
 });

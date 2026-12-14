@@ -67,7 +67,7 @@ function drawCode128(context, value, centerX, y, barHeight) {
   return layout;
 }
 
-function buildBluetoothLabelBytes(labels, labelType, sizeKey, createCanvas, xOffsetMm = 15, yOffsetMm = 3) {
+function buildBluetoothLabelBytes(labels, labelType, sizeKey, createCanvas, xOffsetMm = 15, yOffsetMm = 3, onBitmap = null) {
   const size = getLabelSize(sizeKey);
   const dimensions = sizeKey === '32x18'
     ? { width: 256, height: 144 }
@@ -111,6 +111,7 @@ function buildBluetoothLabelBytes(labels, labelType, sizeKey, createCanvas, xOff
     const image = context.getImageData(0, 0, dimensions.width, dimensions.height);
     const bytesPerRow = Math.ceil(dimensions.width / 8);
     const bitmap = [];
+    let blackPixelCount = 0;
     for (let y = 0; y < dimensions.height; y += 1) {
       for (let byteColumn = 0; byteColumn < bytesPerRow; byteColumn += 1) {
         let packed = 0;
@@ -119,10 +120,23 @@ function buildBluetoothLabelBytes(labels, labelType, sizeKey, createCanvas, xOff
           if (x >= dimensions.width) continue;
           const pixel = (y * dimensions.width + x) * 4;
           const luminance = image.data[pixel] * 0.299 + image.data[pixel + 1] * 0.587 + image.data[pixel + 2] * 0.114;
-          if (image.data[pixel + 3] > 0 && luminance < 155) packed |= 0x80 >> bit;
+          const isBlack = image.data[pixel + 3] > 0 && luminance < 155;
+          if (isBlack) {
+            packed |= 0x80 >> bit;
+            blackPixelCount += 1;
+            image.data[pixel] = image.data[pixel + 1] = image.data[pixel + 2] = 0;
+          } else {
+            image.data[pixel] = image.data[pixel + 1] = image.data[pixel + 2] = 255;
+          }
+          image.data[pixel + 3] = 255;
         }
         bitmap.push(packed);
       }
+    }
+    if (blackPixelCount === 0) throw new Error('The label bitmap has no black pixels. Nothing was sent.');
+    if (typeof context.putImageData === 'function') context.putImageData(image, 0, 0);
+    if (typeof onBitmap === 'function') {
+      onBitmap({ canvas, width: dimensions.width, height: dimensions.height, rgba: image.data });
     }
     const header = textBytes(`SIZE ${sizeWidthMm} mm,${size.height} mm\r\nGAP 2 mm,0 mm\r\nDIRECTION 1\r\nCLS\r\nBITMAP ${xOffsetDots},${yOffsetDots},${bytesPerRow},${dimensions.height},0\r\n`);
     jobs.push(concat([header, Uint8Array.from(bitmap), textBytes('\r\nPRINT 1\r\n')]));
@@ -150,7 +164,7 @@ function money(value) {
   return (Math.round((Number(value) + Number.EPSILON) * 100) / 100).toFixed(2);
 }
 
-function buildBluetoothReceiptBytes(receipt, createCanvas, logo = null) {
+function buildBluetoothReceiptBytes(receipt, createCanvas, logo = null, onBitmap = null) {
   if (typeof createCanvas !== 'function') throw new Error('A canvas factory is required.');
   const canvas = createCanvas(RECEIPT_WIDTH, 1200);
   canvas.width = RECEIPT_WIDTH;
@@ -229,6 +243,19 @@ function buildBluetoothReceiptBytes(receipt, createCanvas, logo = null) {
 
   canvas.height = 1200;
   const image = context.getImageData(0, 0, 576, 1200);
+  let blackPixelCount = 0;
+  for (let index = 0; index < image.data.length; index += 4) {
+    const luminance = image.data[index] * 0.299 + image.data[index + 1] * 0.587 + image.data[index + 2] * 0.114;
+    const isBlack = image.data[index + 3] > 0 && luminance < 155;
+    if (isBlack) blackPixelCount += 1;
+    image.data[index] = image.data[index + 1] = image.data[index + 2] = isBlack ? 0 : 255;
+    image.data[index + 3] = 255;
+  }
+  if (blackPixelCount === 0) throw new Error('The receipt bitmap has no black pixels. Nothing was sent.');
+  if (typeof context.putImageData === 'function') context.putImageData(image, 0, 0);
+  if (typeof onBitmap === 'function') {
+    onBitmap({ canvas, width: 576, height: 1200, rgba: image.data });
+  }
   const raster = encodeRaster(576, 1200, image.data, 155);
   return {
     width: 576,
