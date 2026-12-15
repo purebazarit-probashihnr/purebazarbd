@@ -154,7 +154,7 @@ async function sendBluetoothBytes(device, characteristic, bytes, options = {}) {
     await writeChunk(characteristic, chunk);
     offset += chunk.length;
     onProgress({ sent: offset, total: data.length, elapsedMs: Date.now() - startedAt });
-    if (offset < data.length) await wait(options.delayMs === undefined ? 2 : Math.min(10, Math.max(0, Number(options.delayMs) || 0)));
+    if (offset < data.length) await wait(options.delayMs === undefined ? 20 : Math.max(0, Number(options.delayMs) || 0));
   }
   console.log(`[Bluetooth send complete] time=${new Date().toISOString()} bytes=${offset} device=${deviceLabel}`);
   return { sent: offset, total: data.length, elapsedMs: Date.now() - startedAt };
@@ -297,10 +297,51 @@ async function buildReceiptTsplBitmap(element, paperWidth) {
   return concatBytes([prefix, bitmapCommand, rendered.bitmap, encoder.encode('\r\nPRINT 1,1')]);
 }
 
+function buildEscPosReceiptBands(widthDots, heightDots, bitmap) {
+  if (!Number.isInteger(widthDots) || !Number.isInteger(heightDots) || widthDots < 1 || heightDots < 1) {
+    throw new Error('ESC/POS bitmap dimensions must be positive whole numbers.');
+  }
+  const bytesPerRow = Math.ceil(widthDots / 8);
+  if (bitmap.length !== bytesPerRow * heightDots) {
+    throw new Error('ESC/POS bitmap byte length does not match its dimensions.');
+  }
+  const parts = [Uint8Array.of(0x1b, 0x40)];
+  for (let bandY = 0; bandY < heightDots; bandY += 128) {
+    const bandHeight = Math.min(128, heightDots - bandY);
+    parts.push(Uint8Array.of(
+      0x1d, 0x76, 0x30, 0x00,
+      bytesPerRow & 0xff, (bytesPerRow >> 8) & 0xff,
+      bandHeight & 0xff, (bandHeight >> 8) & 0xff,
+    ));
+    const start = bandY * bytesPerRow;
+    parts.push(bitmap.slice(start, start + bandHeight * bytesPerRow));
+  }
+  parts.push(Uint8Array.of(0x1b, 0x64, 0x04));
+  parts.push(Uint8Array.of(0x1d, 0x56, 0x42, 0x00));
+  return concatBytes(parts);
+}
+
+async function buildReceiptEscPosBitmap(element) {
+  if (!element) throw new Error('The printable receipt DOM is not available.');
+  const widthDots = 576;
+  const rect = element.getBoundingClientRect();
+  const sourceHeight = rect?.height || 1;
+  const heightDots = Math.max(1, Math.ceil(sourceHeight * 203 / 96));
+  const rendered = await renderDomToBitmap(element, {
+    widthDots,
+    heightDots,
+    sourceWidthPx: rect?.width || (576 * 96 / 203),
+    sourceHeightPx: sourceHeight,
+  });
+  return buildEscPosReceiptBands(widthDots, heightDots, rendered.bitmap);
+}
+
 module.exports = {
   OPTIONAL_SERVICES,
   buildLabelTsplBitmap,
+  buildReceiptEscPosBitmap,
   buildReceiptTsplBitmap,
+  buildEscPosReceiptBands,
   buildTsplBitmap,
   createBluetoothConnectionManager,
   discoverWritableCharacteristic,

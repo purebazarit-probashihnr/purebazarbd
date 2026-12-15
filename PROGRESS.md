@@ -924,3 +924,8 @@
 	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/package.json`, `frontend/package-lock.json`, and `frontend/tests/web-bluetooth-print.test.mjs`.
 	- Decisions: Mobile receipt and label DOM rendering uses html2canvas with `foreignObjectRendering: false`, `useCORS: true`, and `allowTaint: false`; the receipt logo remains same-origin and is prepared as a data URL; the TSPL bitmap builder and USB/Bluetooth sender behavior remain unchanged.
 	- Validation: Frontend tests pass (111/111); frontend production build passes; all backend Jest tests pass (54 suites, 437 tests). No migration was run.
+
+- [x] BT-3 ESC/POS receipts in receipt mode
+	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/pos/invoice-modal.jsx`, `frontend/src/app/inventory/barcodes/page.jsx`, and focused printer/Bluetooth tests.
+	- Decisions: Bluetooth receipts render the existing DOM to a fixed 576-dot 1-bit canvas and send ESC/POS `ESC @` plus `GS v 0` bands of at most 128 rows, ending with `ESC d 4` and `GS V 66 0`; labels retain TSPL `SIZE/GAP/CLS/BITMAP/PRINT`. Receipt and label screens show their required printer-mode hints. Bluetooth writes prefer write-with-response, use 100-byte chunks with a 20 ms delay, stop on the first error, and do not resend.
+	- Validation: Frontend tests pass (112/112); frontend production build passes; all backend Jest tests pass (54 suites, 437 tests). No migration was run.

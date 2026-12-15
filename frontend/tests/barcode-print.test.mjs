@@ -27,6 +27,7 @@ test('browser label pages match total copies and keep batch order', () => {
   assert.doesNotMatch(page, /buildBluetoothLabelBytes|Bluetooth X offset|Bluetooth Y offset/);
   assert.match(page, /buildLabelTsplBitmap/);
   assert.match(page, /#label-print-preview/);
+  assert.match(page, /Label mode/);
 });
 
 test('browser page size matches the selected 38x25 and 32x18 labels', () => {

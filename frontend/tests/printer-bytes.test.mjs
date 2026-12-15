@@ -127,6 +127,28 @@ test('Bluetooth receipt raster fallback uses 576-dot GS v0 raster bands', () => 
   assert.equal(bands, 1);
 });
 
+test('DOM receipt ESC/POS raster is 576 dots and has 128-row bands with feed and cut', () => {
+  const { buildEscPosReceiptBands } = bluetoothPrint;
+  const width = 576;
+  const height = 260;
+  const bytesPerRow = width / 8;
+  const bitmap = new Uint8Array(bytesPerRow * height);
+  const bytes = buildEscPosReceiptBands(width, height, bitmap);
+  assert.deepEqual([...bytes.slice(0, 2)], [0x1b, 0x40]);
+  assert.doesNotMatch(new TextDecoder().decode(bytes), /SIZE |GAP |CLS|BITMAP|PRINT /);
+  let bandCount = 0;
+  for (let index = 0; index < bytes.length - 7; index += 1) {
+    if (bytes[index] === 0x1d && bytes[index + 1] === 0x76 && bytes[index + 2] === 0x30) {
+      bandCount += 1;
+      assert.equal(bytes[index + 4] | (bytes[index + 5] << 8), bytesPerRow);
+      const bandHeight = bytes[index + 6] | (bytes[index + 7] << 8);
+      assert.ok(bandHeight <= 128);
+    }
+  }
+  assert.equal(bandCount, 3);
+  assert.deepEqual([...bytes.slice(-7)], [0x1b, 0x64, 0x04, 0x1d, 0x56, 0x42, 0x00]);
+});
+
 test('thermal label bytes always print product codes as Code128 with 2-dot modules', () => {
   const item = [{ name: 'Sample', barcode: '4006381333931', price: 1, copies: 1 }];
   const commands = decode(buildTsplBytes(item, 'barcode', '38x25'));

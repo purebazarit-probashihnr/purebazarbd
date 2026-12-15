@@ -10,7 +10,7 @@ import { paymentMethodLabel } from '@/services/pos-screen-utils.cjs';
 import { prepareReceiptLogo } from '@/services/receipt-logo';
 import { T } from '@/i18n/language-provider';
 import BluetoothPrintButton from '@/components/common/bluetooth-print-button';
-import { buildReceiptTsplBitmap } from '@/services/webBluetoothPrint';
+import { buildReceiptEscPosBitmap } from '@/services/webBluetoothPrint';
 import './xprinter-print.css';
 
 const money = (value) => (Math.round((Number(value) + Number.EPSILON) * 100) / 100).toFixed(2);
@@ -164,13 +164,14 @@ export default function InvoiceModal({ receipt, onClose }) {
           </div>
         </div>
         <div className="print-actions flex flex-wrap justify-end gap-2 border-t border-slate-200 px-4 py-3">
+          <p className="mr-auto self-center text-sm font-medium text-slate-700">Printer must be in Receipt mode</p>
           <BluetoothPrintButton
             contentMode="receipt"
             label="Print"
             buildBytes={async () => {
               const receiptDom = document.querySelector('#pos-print-area .receipt-sheet');
               if (!receiptDom) throw new Error('The printable receipt DOM is not available.');
-              return buildReceiptTsplBitmap(receiptDom, width);
+              return buildReceiptEscPosBitmap(receiptDom);
             }}
             settings={(
               <select aria-label="Paper width" value={width} onChange={(event) => setWidth(event.target.value)} className="rounded border border-slate-300 px-2 py-1">
