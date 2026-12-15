@@ -15,9 +15,9 @@ describe('barcode label output', () => {
 
     expect(output.labels).toHaveLength(2);
     expect(output.tspl.match(/PRINT 1/g)).toHaveLength(2);
-    expect(output.tspl).toContain('TEXT 20,6,"3",0,1,1,"PureBazar"');
-    expect(output.tspl).toContain('BARCODE 16,62,"128",60,1,0,2,2,"4006381333931"');
-    expect(output.tspl).toContain('TEXT 20,180,"0",0,1,1,"BDT 125.50"');
+    expect(output.tspl).toContain('TEXT 128,6,"3",0,1,1,"PureBazar"');
+    expect(output.tspl).toContain('BARCODE 77,62,"128",60,1,0,2,2,"4006381333931"');
+    expect(output.tspl).toContain('TEXT 160,180,"0",0,1,1,"BDT 125.50"');
     expect(escPos.slice(0, 2)).toEqual([0x1b, 0x40]);
     expect(escPos).toContain(0x1d);
     const code128Command = [0x1d, 0x6b, 0x49, 0x42, ...'4006381333931'.split('').map((digit) => digit.charCodeAt(0))];
@@ -35,7 +35,8 @@ describe('barcode label output', () => {
     const output = buildBarcodeLabels([{ ...egg, unitName: 'Pcs', price: 11, originalPrice: 12 }], 'price');
     expect(output.labels[0]).toMatchObject({ name: 'Egg (Pcs)', price: '11.00', originalPrice: '12.00' });
     expect(output.tspl).toContain('"Egg (Pcs)"');
-    expect(output.tspl).toContain('BAR 20,168');
+    expect(output.tspl).toContain('TEXT 164,160,"0",0,1,1,"BDT 12.00"');
+    expect(output.tspl).toContain('BAR 164,168,72,2');
     expect(() => buildBarcodeLabels([{ ...egg, price: 11, originalPrice: 10 }], 'price')).toThrow('must be higher');
   });
 

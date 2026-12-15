@@ -904,3 +904,8 @@
 	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/common/bluetooth-print-button.jsx`, `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/components/pos/invoice-modal.jsx`, `frontend/src/app/inventory/barcode-print.css`, and focused BLE/printer tests.
 	- Decisions: Mobile label and receipt printing renders the existing print DOM to an exact 1-bit canvas and sends only TSPL `BITMAP` data to XP-T361U printers; no TSPL text/barcode commands or BLE ESC/POS bytes are used. Labels use 304x200 dots for 38x25 and 256x144 dots for 32x18, with 2 mm gap and `PRINT 1,copies`; receipts use 384 or 576 dots and content-derived height, with zero gap and `PRINT 1,1`. The horizontal offset remains a DOM transform, and 38x25/32x18 name bars reserve separate fixed areas so names, barcodes, numbers and prices do not overlap. BLE keeps the saved printer characteristic, writes with response in 100-byte chunks, stops on the first write error, and performs no automatic resend or reconnect during a write.
 	- Validation: Frontend bitmap, 100-byte transport and full test suite pass (101/101); production frontend build passes. USB and browser print methods remain unchanged.
+
+- [x] Fix centred barcode label TSPL test expectations
+	- Files: `backend/tests/barcode-engine.test.js`.
+	- Decisions: The centred TSPL layout is intentional. Updated stale left-aligned coordinates and verified the strike line remains aligned with the centred original price.
+	- Validation: Full backend Jest suite passes (54 suites, 437 tests); frontend production build passes.
