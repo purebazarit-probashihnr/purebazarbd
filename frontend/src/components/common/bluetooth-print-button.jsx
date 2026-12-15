@@ -126,36 +126,11 @@ export default function BluetoothPrintButton({
   const printDisabled = disabled || busy || (isPhone && available && !connected);
 
   return (
-    <div className="flex flex-col items-stretch gap-2 sm:items-end">
-      <div className="flex w-full flex-wrap items-center justify-end gap-2 text-sm text-slate-700">
-        {available ? (
-          <>
-            <span role="status" className="inline-flex items-center gap-2">
-              <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${STATUS_DOT_CLASSES[status]}`} />
-              {connected ? deviceName || 'Printer' : statusText}
-            </span>
-            <button
-              type="button"
-              disabled={busy || status === 'connecting'}
-              onClick={connectPrinter}
-              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-300 px-3 py-1.5 font-medium disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {connected ? 'Change' : 'Connect Bluetooth'}
-            </button>
-          </>
-        ) : (
-          <>
-            <span role="status" className="text-slate-500">Bluetooth unavailable</span>
-            <button
-              type="button"
-              disabled
-              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-300 px-3 py-1.5 font-medium disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Connect Bluetooth
-            </button>
-          </>
-        )}
-      </div>
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      <span role="status" className="inline-flex min-h-10 items-center gap-2 text-sm text-slate-700">
+        <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${STATUS_DOT_CLASSES[status]}`} />
+        {statusText}
+      </span>
       <button
         type="button"
         disabled={printDisabled}

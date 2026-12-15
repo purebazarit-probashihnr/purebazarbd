@@ -900,26 +900,7 @@
 	- Decisions: 38x25 and 32x18 label barcodes use Code128 for browser, TSPL, and ESC/POS output; browser SVG modules are 0.25 mm (2 dots at 203 dpi), merge into exact integer-width bar runs, include 8 modules (2 mm) of quiet zone per side, and keep 6 pt human-readable digits. Numeric codes use Code128 C encoding; 38x25 bars are 10 mm high and 32x18 bars are 7 mm high. Product names remain clamped to two lines and the persisted horizontal offset is unchanged.
 	- Validation: Frontend tests pass (98/98); frontend production build passes.
 
-- [x] bluetooth print matches usb
-	- Files: `frontend/src/services/bluetooth-raster-print.cjs`, barcode and POS Bluetooth builders, printer and mobile-layout tests.
-	- Decisions: USB/browser printing is unchanged. Connected Bluetooth labels render the existing shared label content to a one-bit 304x200-dot or 256x144-dot image and send TSPL `BITMAP` only with 0=black; no TSPL `TEXT` or `BARCODE` commands are sent. Label settings add persisted Bluetooth X/Y offsets with defaults of 15 mm and 3 mm, and `SIZE` width includes the X offset. Connected Bluetooth receipts render the same logo, text, table and Code39 barcode to a 576-dot 1-bit raster and send ESC/POS `GS v 0` bands of 24 rows. Barcode bars use whole 2-dot modules with no image interpolation/blur.
-	- Validation: Frontend tests pass (102/102); frontend production build passes once; `git diff --check` passes.
-
-- [x] BT-2 Bluetooth status and blank bitmap guards
-	- Files: `frontend/src/components/common/bluetooth-print-button.jsx`, `frontend/src/services/bluetooth-raster-print.cjs`, barcode/POS print integrations, and focused Bluetooth/printer tests.
-	- Decisions: Every print screen shows the Bluetooth status and Connect/Change control above Print. Phones keep Print disabled until a printer is connected; desktop/browser and USB Print fall back to the existing window.print flow, and the removed retry flow has no secondary retry action. Bluetooth label and receipt canvases wait for fonts, use white backgrounds and black/white 1-bit previews, reject any bitmap with zero black pixels, and expose the exact thresholded bitmap in the UI before sending.
-	- Validation: Frontend tests pass (104/104); frontend production build passes; `git diff --check` passes.
-
-- [x] BT-3 Bluetooth label bitmap layout and stream
-	- Files: `frontend/src/services/bluetooth-raster-print.cjs`, `frontend/src/components/common/bluetooth-print-button.jsx`, focused printer/Bluetooth tests.
-	- Decisions: Bluetooth label BITMAP bytes are exact `widthBytes * height` binary `Uint8Array` values followed by CRLF and `PRINT 1,1`; no TEXT or BARCODE commands remain in the production stream. The total sent byte count is logged. Label brand, name, Code128 barcode, human-readable digits and price are centred in separate vertical zones without overlap. The redundant bitmap preview under Print is removed.
-	- Validation: Frontend tests pass (104/104); production build passes; exact bitmap-length and trailing-PRINT tests pass; `git diff --check` passes.
-- [x] BT-4 Revert Bluetooth labels to native TSPL
-	- Files: `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/services/barcodeEngine.js`, and focused barcode/printer tests.
-	- Decisions: Bluetooth labels use the proven native TSPL `TEXT` and `BARCODE` stream instead of BITMAP; product names wrap across at most two TSPL TEXT lines. Keep one Connect Bluetooth control and one Print action, remove bitmap offsets and extra export/serial print actions from the barcode page.
-	- Validation: Frontend tests pass (103/103); frontend production build passes; `git diff --check` passes.
-
-- [x] bluetooth label centring and receipt init
-	- Files: `frontend/src/services/barcodeEngine.js`, `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/services/receipt-escpos.cjs`, `frontend/src/services/webBluetoothPrint.js`, POS invoice integration, and focused barcode/printer/Bluetooth tests.
-	- Decisions: Bluetooth TSPL and USB share the same 38x25/32x18 layout boxes and horizontal offset; name, barcode and price are centred in label width, and Code128 uses the shared 0.25 mm module geometry. English receipts use native ESC/POS text with native bold and Code128, start with `ESC @`, set code page before text, and rasterise only logo/non-ASCII lines. Bluetooth writes at most 100 bytes per chunk, awaits each write and waits 20 ms between chunks.
-	- Validation: Four focused printing/Bluetooth test files pass (33 tests); frontend production build passes once. No database migration was run.
+- [x] BLE TSPL bitmap printing
+	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/common/bluetooth-print-button.jsx`, `frontend/src/app/inventory/barcodes/page.jsx`, `frontend/src/components/pos/invoice-modal.jsx`, `frontend/src/app/inventory/barcode-print.css`, and focused BLE/printer tests.
+	- Decisions: Mobile label and receipt printing renders the existing print DOM to an exact 1-bit canvas and sends only TSPL `BITMAP` data to XP-T361U printers; no TSPL text/barcode commands or BLE ESC/POS bytes are used. Labels use 304x200 dots for 38x25 and 256x144 dots for 32x18, with 2 mm gap and `PRINT 1,copies`; receipts use 384 or 576 dots and content-derived height, with zero gap and `PRINT 1,1`. The horizontal offset remains a DOM transform, and 38x25/32x18 name bars reserve separate fixed areas so names, barcodes, numbers and prices do not overlap. BLE keeps the saved printer characteristic, writes with response in 100-byte chunks, stops on the first write error, and performs no automatic resend or reconnect during a write.
+	- Validation: Frontend bitmap, 100-byte transport and full test suite pass (101/101); production frontend build passes. USB and browser print methods remain unchanged.

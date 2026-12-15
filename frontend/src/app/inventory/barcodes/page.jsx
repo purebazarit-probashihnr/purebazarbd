@@ -11,6 +11,7 @@ import { T } from '@/i18n/language-provider';
 import useToastMessages from '@/hooks/use-toast-messages';
 import CameraBarcodeScanner from '@/components/common/camera-barcode-scanner';
 import BluetoothPrintButton from '@/components/common/bluetooth-print-button';
+import { buildLabelTsplBitmap } from '@/services/webBluetoothPrint';
 import '../barcode-print.css';
 
 export default function BarcodesPage() {
@@ -191,9 +192,30 @@ export default function BarcodesPage() {
             <BluetoothPrintButton
               contentMode="label"
               disabled={!generated}
-              onUsbPrint={printLabels}
-              buildBytes={() => buildTsplBytes(queuedProducts, labelType, sizeKey, Number(horizontalOffset || 0))}
-              label="Print"
+              buildBytes={async () => {
+                if (sizeKey !== '38x25' && sizeKey !== '32x18') {
+                  throw new Error('Mobile Bluetooth printing supports only 38x25 and 32x18 labels.');
+                }
+                const preview = document.querySelector('#label-print-preview');
+                const articles = preview ? [...preview.querySelectorAll('.label-card')] : [];
+                const jobs = [];
+                let labelIndex = 0;
+                for (const item of queuedProducts) {
+                  const copies = Number(item.copies ?? 1);
+                  const article = articles[labelIndex];
+                  if (!article) throw new Error('The printable label DOM is not available.');
+                  jobs.push(await buildLabelTsplBitmap(article, sizeKey, copies, Number(horizontalOffset)));
+                  labelIndex += copies;
+                }
+                const length = jobs.reduce((sum, job) => sum + job.length, 0);
+                const bytes = new Uint8Array(length);
+                let offset = 0;
+                jobs.forEach((job) => {
+                  bytes.set(job, offset);
+                  offset += job.length;
+                });
+                return bytes;
+              }}
             />
           </div>
           <p className="mt-2 text-xs text-slate-600">Set Orientation to Landscape and Paper to 38 x 25 mm</p>

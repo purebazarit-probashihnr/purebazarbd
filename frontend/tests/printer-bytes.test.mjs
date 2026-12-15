@@ -10,11 +10,8 @@ const {
   encodeRasterBands,
   containsNonAscii,
 } = require('../src/services/receipt-escpos.cjs');
-const {
-  buildBluetoothLabelBytes,
-  buildBluetoothReceiptBytes,
-  encodeRaster,
-} = require('../src/services/bluetooth-raster-print.cjs');
+const bluetoothPrint = require('../src/services/webBluetoothPrint.js');
+const { encodeBitmap1Bit, buildTsplBitmap } = bluetoothPrint;
 
 function decode(bytes) {
   return new TextDecoder().decode(bytes);
@@ -215,4 +212,28 @@ test('Bengali raster line is 24 dots high and uses the 384-dot width bytes', () 
   assert.equal((bytes[6] | (bytes[7] << 8)), 24);
   assert.equal(height, 24);
   assert.equal(containsNonAscii('অফিস'), true);
+});
+
+test('1-bit bitmap packs bit 0 as black and pads partial rows', () => {
+  const padded = new Uint8ClampedArray(10 * 4);
+  for (let index = 0; index < 10; index += 1) {
+    padded[index * 4] = 255;
+    padded[index * 4 + 1] = 255;
+    padded[index * 4 + 2] = 255;
+    padded[index * 4 + 3] = 255;
+  }
+  padded[0] = padded[1] = padded[2] = 0;
+  const bitmap = encodeBitmap1Bit(padded, 10, 1);
+  assert.equal(bitmap.length, 2);
+  assert.equal(bitmap[0], 0x80);
+  assert.equal(bitmap[1], 0x00);
+});
+
+test('TSPL bitmap command uses exact label dimensions and row bytes', () => {
+  const narrow = buildTsplBitmap(304, 200, new Uint8Array(38 * 200));
+  const wide = buildTsplBitmap(256, 144, new Uint8Array(32 * 144));
+  assert.equal(narrow.length, 38 * 200 + 25);
+  assert.equal(wide.length, 32 * 144 + 25);
+  assert.match(new TextDecoder().decode(narrow), /BITMAP 0,0,38,200,0,/);
+  assert.match(new TextDecoder().decode(wide), /BITMAP 0,0,32,144,0,/);
 });

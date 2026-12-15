@@ -171,35 +171,43 @@ test('reconnect failure retains the lost status', async () => {
   delete globalThis.localStorage;
 });
 
-test('sending fails once without reconnect or resend when a write rejects', async () => {
-  let connected = true;
+test('sending adapts down to 100 then 20-byte chunks and resumes at the failed offset', async () => {
   const chunks = [];
-  const device = {
-    gatt: {
-      get connected() { return connected; },
-      connect: async () => { throw new Error('reconnect attempted'); },
-    },
-  };
+  const sent = [];
+  const device = { gatt: { connected: true } };
   const characteristic = {
     properties: { write: true },
     async writeValueWithResponse(chunk) {
       chunks.push([...chunk]);
-      connected = false;
-      throw new Error('disconnected');
+      sent.push(...chunk);
     },
   };
   const bytes = Uint8Array.from({ length: 250 }, (_, index) => index);
 
-  await assert.rejects(sendBluetoothBytes(device, characteristic, bytes, { delayMs: 0 }), /disconnected/);
-  assert.equal(chunks.length, 1);
-  assert.equal(chunks[0].length, 100);
+  await sendBluetoothBytes(device, characteristic, bytes, { delayMs: 0 });
+  assert.deepEqual(chunks.map((chunk) => chunk.length), [100, 100, 50]);
+  assert.deepEqual(sent, [...bytes]);
+});
+
+test('sending stops on the first write error without resend or reconnect', async () => {
+  const writes = [];
+  const device = { gatt: { connected: true, connect: async () => { throw new Error('must not reconnect'); } } };
+  const characteristic = {
+    properties: { write: true },
+    async writeValueWithResponse(chunk) {
+      writes.push(chunk.length);
+      throw new Error('printer write failed');
+    },
+  };
+  await assert.rejects(sendBluetoothBytes(device, characteristic, Uint8Array.from({ length: 250 }), { delayMs: 0 }), /printer write failed/);
+  assert.deepEqual(writes, [100]);
 });
 
 test('disconnected status text instructs the user to connect', () => {
   assert.equal(getBluetoothStatusText('disconnected'), 'Not connected. Tap Connect Bluetooth.');
 });
 
-test('write uses writeWithoutResponse first and honors an exposed MTU chunk limit', async () => {
+test('write with response uses 100-byte chunks', async () => {
   const writes = [];
   const device = { gatt: { connected: true } };
   const characteristic = {
@@ -213,9 +221,10 @@ test('write uses writeWithoutResponse first and honors an exposed MTU chunk limi
     },
   };
   await sendBluetoothBytes(device, characteristic, Uint8Array.from({ length: 190 }, (_, index) => index), { delayMs: 0 });
-  assert.equal(writes[0][0], 'without-response');
-  assert.equal(writes[0][1], 97);
-  assert.ok(writes.every(([method]) => method === 'without-response'));
+  assert.deepEqual(writes.map(([method, length]) => [method, length]), [
+    ['with-response', 100],
+    ['with-response', 90],
+  ]);
 });
 
 test('chunker sends every byte in order in chunks of at most 100 bytes', async () => {
