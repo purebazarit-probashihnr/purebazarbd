@@ -944,3 +944,8 @@
 	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/common/bluetooth-print-button.jsx`, `frontend/src/components/pos/invoice-modal.jsx`, and focused frontend printer tests.
 	- Decisions: Bluetooth receipts use a hidden laid-out clone at the exact 384/576-dot content width, pure-black bold text, darkness thresholds, per-device margin/chunk/delay localStorage settings, a final 576/384-dot canvas, cropped bitmap rows with 16 blank rows retained, and ESC/POS 4-line feed/cut output. USB and label TSPL paths remain unchanged.
 	- Validation: Frontend tests pass (118/118); all backend Jest suites pass (54 suites, 437 tests); frontend production build passes. No migration was run.
+
+- [x] BT-7 Collapsed Bluetooth receipt clone fallback
+	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/common/bluetooth-print-button.jsx`, and `frontend/tests/web-bluetooth-print.test.mjs`.
+	- Decisions: The Bluetooth-only receipt clone is laid out in a fixed body wrapper at the 384/576-dot width, with its visible receipt class scope and CSS variables copied, auto height, visible overflow, font/image waits and dual animation frames. Height uses max(scrollHeight, offsetHeight, bounding rect), and captures at the exact measured height. Heights below 120 px or zero-black canvases fall back to scaling the visible receipt element to the selected content width and report "Used fallback render"; measured and output dimensions are included in the debug line. USB and label paths are unchanged.
+	- Validation: Frontend tests pass (119/119); all backend Jest suites pass (54 suites, 437 tests); frontend production build passes. No migration was run.

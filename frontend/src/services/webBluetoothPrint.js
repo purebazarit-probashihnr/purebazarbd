@@ -195,6 +195,10 @@ function calculateReceiptCanvasLayout(paperWidth = '80mm', leftMargin = 0, right
   return { canvasWidth, left, right, contentWidth };
 }
 
+function shouldUseReceiptFallback(measuredHeight, blackPixelCount) {
+  return Number(measuredHeight) < 120 || Number(blackPixelCount) === 0;
+}
+
 function getDarknessThreshold(darkness = 'Normal') {
   return darkness === 'Darker' ? 190 : 140;
 }
@@ -516,21 +520,26 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = 
   }
   const layout = calculateReceiptCanvasLayout(paperWidth, options.leftMargin, options.rightMargin);
   const widthDots = layout.canvasWidth;
-  const source = element?.cloneNode(true) || findVisibleReceiptElement()?.cloneNode(true);
-  if (!source) throw new Error('The printable receipt DOM is not available.');
+  const visible = element || findVisibleReceiptElement();
+  if (!visible) throw new Error('The printable receipt DOM is not available.');
+  const source = visible.cloneNode(true);
   let clone = null;
+  let wrapper = null;
   clone = source;
+  wrapper = document.createElement('div');
   clone.style.cssText = [
     'display:block',
-    'visibility:hidden',
+    'visibility:visible',
     'opacity:1',
-    'position:fixed',
-    'left:-10000px',
+    'position:relative',
+    'left:0',
     'top:0',
     `width:${layout.contentWidth}px`,
     'max-width:none',
     'height:auto',
-    'z-index:1',
+    'min-height:0',
+    'overflow:visible',
+    'z-index:0',
     'pointer-events:none',
     'background:#ffffff',
   ].join(';');
@@ -545,22 +554,55 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = 
   clone.style.color = '#000000';
   clone.style.fontSize = '22px';
   clone.style.fontWeight = '600';
-  document.body.appendChild(clone);
-  try {
-    await waitForReceiptCaptureAssets(clone);
-    const rect = clone.getBoundingClientRect();
-    const elementWidth = layout.contentWidth;
-    const elementHeight = rect.height;
-    if (elementWidth <= 0 || elementHeight <= 0) {
-      throw new Error('Receipt element has zero size.');
+  wrapper.className = [
+    visible.parentElement?.className || '',
+    visible.className || '',
+  ].filter(Boolean).join(' ');
+  for (const ancestor of [visible.parentElement, visible]) {
+    if (!ancestor) continue;
+    const styles = window.getComputedStyle(ancestor);
+    for (let index = 0; index < styles.length; index += 1) {
+      const property = styles[index];
+      if (property.startsWith('--')) wrapper.style.setProperty(property, styles.getPropertyValue(property));
     }
+  }
+  wrapper.style.cssText = [
+    'position:fixed',
+    'left:0',
+    'top:0',
+    `width:${widthDots}px`,
+    'height:auto',
+    'min-height:0',
+    'overflow:visible',
+    'visibility:visible',
+    `z-index:-1`,
+    'background:#ffffff',
+    `padding-left:${layout.left}px`,
+    `padding-right:${layout.right}px`,
+    'box-sizing:border-box',
+  ].join(';');
+  wrapper.appendChild(clone);
+  document.body.appendChild(wrapper);
+  try {
+    await waitForReceiptCaptureAssets(wrapper);
+    const rect = wrapper.getBoundingClientRect();
+    const measuredElementWidth = widthDots;
+    const measuredElementHeight = Math.max(
+      0,
+      wrapper.scrollHeight,
+      wrapper.offsetHeight,
+      rect.height,
+    );
+    let elementWidth = layout.contentWidth;
+    let elementHeight = Math.max(1, Math.ceil(measuredElementHeight));
+    let usedFallback = false;
     const html2canvasModule = await import('html2canvas');
     const html2canvas = html2canvasModule.default;
     const renderedCanvas = await html2canvas(clone, {
       scale: 1,
-      width: elementWidth,
+      width: measuredElementWidth,
       height: elementHeight,
-      windowWidth: Math.ceil(elementWidth),
+      windowWidth: measuredElementWidth,
       windowHeight: Math.ceil(elementHeight),
       backgroundColor: '#ffffff',
       foreignObjectRendering: false,
@@ -568,6 +610,69 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = 
       allowTaint: false,
       logging: false,
     });
+    const primaryCanvas = document.createElement('canvas');
+    primaryCanvas.width = widthDots;
+    primaryCanvas.height = elementHeight;
+    const primaryContext = primaryCanvas.getContext('2d', { willReadFrequently: true });
+    if (!primaryContext) throw new Error('Canvas 2D context is unavailable.');
+    primaryContext.fillStyle = '#ffffff';
+    primaryContext.fillRect(0, 0, widthDots, elementHeight);
+    primaryContext.drawImage(
+      renderedCanvas,
+      0,
+      0,
+      renderedCanvas.width,
+      renderedCanvas.height,
+      layout.left,
+      0,
+      elementWidth,
+      elementHeight,
+    );
+    let rgba = primaryContext.getImageData(0, 0, widthDots, elementHeight).data;
+    const threshold = getDarknessThreshold(options.darkness);
+    let blackPixelCountBeforeThreshold = countBlackPixels(rgba, widthDots, elementHeight, threshold);
+    if (shouldUseReceiptFallback(measuredElementHeight, blackPixelCountBeforeThreshold)) {
+      usedFallback = true;
+      await waitForReceiptCaptureAssets(visible);
+      const visibleRect = visible.getBoundingClientRect();
+      if (visibleRect.width <= 0 || visibleRect.height <= 0) {
+        throw new Error('Visible receipt element has zero size.');
+      }
+      const fallbackCanvas = await html2canvas(visible, {
+        scale: 1,
+        width: visibleRect.width,
+        height: visibleRect.height,
+        windowWidth: Math.ceil(visibleRect.width),
+        windowHeight: Math.ceil(visibleRect.height),
+        backgroundColor: '#ffffff',
+        foreignObjectRendering: false,
+        useCORS: true,
+        allowTaint: false,
+        logging: false,
+      });
+      elementWidth = layout.contentWidth;
+      elementHeight = Math.max(1, Math.ceil(visibleRect.height * (elementWidth / visibleRect.width)));
+      const finalCanvas = document.createElement('canvas');
+      finalCanvas.width = widthDots;
+      finalCanvas.height = elementHeight;
+      const finalContext = finalCanvas.getContext('2d', { willReadFrequently: true });
+      if (!finalContext) throw new Error('Canvas 2D context is unavailable.');
+      finalContext.fillStyle = '#ffffff';
+      finalContext.fillRect(0, 0, widthDots, elementHeight);
+      finalContext.drawImage(
+        fallbackCanvas,
+        0,
+        0,
+        fallbackCanvas.width,
+        fallbackCanvas.height,
+        layout.left,
+        0,
+        elementWidth,
+        elementHeight,
+      );
+      rgba = finalContext.getImageData(0, 0, widthDots, elementHeight).data;
+      blackPixelCountBeforeThreshold = countBlackPixels(rgba, widthDots, elementHeight, threshold);
+    }
     const heightDots = Math.max(1, Math.ceil(elementHeight));
     const canvas = document.createElement('canvas');
     canvas.width = widthDots;
@@ -576,10 +681,19 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = 
     if (!context) throw new Error('Canvas 2D context is unavailable.');
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, widthDots, heightDots);
-    context.drawImage(renderedCanvas, 0, 0, renderedCanvas.width, renderedCanvas.height, layout.left, 0, elementWidth, heightDots);
-    const rgba = context.getImageData(0, 0, widthDots, heightDots).data;
-    const threshold = getDarknessThreshold(options.darkness);
-    const blackPixelCountBeforeThreshold = countBlackPixels(rgba, widthDots, heightDots, threshold);
+    if (usedFallback) {
+      const fallbackImage = document.createElement('canvas');
+      fallbackImage.width = widthDots;
+      fallbackImage.height = heightDots;
+      const fallbackContext = fallbackImage.getContext('2d', { willReadFrequently: true });
+      if (!fallbackContext) throw new Error('Canvas 2D context is unavailable.');
+      fallbackContext.fillStyle = '#ffffff';
+      fallbackContext.fillRect(0, 0, widthDots, heightDots);
+      fallbackContext.putImageData(new ImageData(new Uint8ClampedArray(rgba), widthDots, heightDots), 0, 0);
+      context.drawImage(fallbackImage, 0, 0);
+    } else {
+      context.drawImage(primaryCanvas, 0, 0);
+    }
     const rawBitmap = encodeBitmap1Bit(rgba, widthDots, heightDots, threshold);
     const cropped = cropFullyWhiteRows(rawBitmap, widthDots, heightDots, 16);
     const bitmap = cropped.bitmap;
@@ -614,13 +728,18 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = 
       elementHeight: finalHeight,
       canvasWidth: canvas.width,
       canvasHeight: finalHeight,
+      measuredElementWidth,
+      measuredElementHeight,
       blackPixelCountBeforeThreshold,
       blackPixelCount,
       fullyWhite,
-      debug: fullyWhite ? 'Debug: canvas is fully white or receipt element produced no dark pixels.' : '',
+      debug: usedFallback
+        ? `Used fallback render · Measured ${measuredElementWidth}x${Math.ceil(measuredElementHeight)}`
+        : fullyWhite ? 'Debug: canvas is fully white or receipt element produced no dark pixels.' : '',
       blackByteCount: countBlackBitmapBytes(bitmap),
     };
   } finally {
+    if (wrapper?.parentNode) wrapper.parentNode.removeChild(wrapper);
     if (clone?.parentNode) clone.parentNode.removeChild(clone);
   }
 }
@@ -667,6 +786,7 @@ module.exports = {
   encodeBitmap1Bit,
   findVisibleReceiptElement,
   getDarknessThreshold,
+  shouldUseReceiptFallback,
   getBluetoothChunkSize,
   getBluetoothStatusText,
   getLastPrinterId,

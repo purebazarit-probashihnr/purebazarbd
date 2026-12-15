@@ -137,9 +137,11 @@ export default function BluetoothPrintButton({
           setNotice([
             'Receipt rendered blank',
             `Element ${formatElementSize(result)}`,
+            `Measured ${Number(result.measuredElementWidth) || 0}x${Number(result.measuredElementHeight) || 0} px`,
             `Canvas ${result.canvasWidth || 0}x${result.canvasHeight || 0}`,
             `Black before threshold: ${Number(result.blackPixelCountBeforeThreshold) || 0}`,
             `Black after threshold: 0`,
+            result.debug || '',
           ].join(' · '));
           setPreview({
             previewUrl: result.previewUrl || '',
@@ -171,9 +173,11 @@ export default function BluetoothPrintButton({
         });
         setNotice([
           `Element ${formatElementSize(result)}`,
+          `Measured ${Number(result.measuredElementWidth) || 0}x${Number(result.measuredElementHeight) || 0} px`,
           `Canvas ${result.canvasWidth || 0}x${result.canvasHeight || 0}`,
           `Black before threshold: ${Number(result.blackPixelCountBeforeThreshold) || 0}`,
           `Black after threshold: ${Number(result.blackPixelCount) || 0}`,
+          result.debug || '',
         ].join(' · '));
       }
       console.log(`[Bluetooth label TSPL] totalBytes=${bytes.length}`);
