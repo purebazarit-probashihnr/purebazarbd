@@ -206,77 +206,6 @@ function buildTsplBitmap(widthDots, heightDots, bitmap) {
   return concatBytes([prefix, bitmap]);
 }
 
-function inlineComputedStyles(source, clone) {
-  if (!source || !clone) return;
-  const sourceNodes = [source, ...source.querySelectorAll('*')];
-  const cloneNodes = [clone, ...clone.querySelectorAll('*')];
-  sourceNodes.forEach((node, index) => {
-    const target = cloneNodes[index];
-    if (!target || typeof window === 'undefined') return;
-    const style = window.getComputedStyle(node);
-    const css = [];
-    for (const property of ['display','position','box-sizing','width','height','min-height','max-width','margin','padding','border','border-collapse','color','background','background-color','font','font-family','font-size','font-weight','line-height','text-align','text-decoration','vertical-align','white-space','overflow','transform','object-fit','image-rendering','flex','flex-direction','align-items','justify-content','gap','grid','grid-template','word-break','overflow-wrap','letter-spacing']) {
-      const value = style.getPropertyValue(property);
-      if (value) css.push(`${property}:${value}`);
-    }
-    if (css.length) target.setAttribute('style', css.join(';'));
-  });
-}
-
-function blobToDataUrl(blob) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error(`Failed to encode print asset "${blob.type || 'unknown type'}" as a data URL.`));
-    reader.readAsDataURL(blob);
-  });
-}
-
-async function loadPrintAssetAsDataUrl(assetUrl) {
-  if (!assetUrl || assetUrl.startsWith('data:')) return assetUrl;
-  let absoluteUrl = assetUrl;
-  try {
-    absoluteUrl = new URL(assetUrl, document.baseURI).href;
-  } catch {
-    throw new Error(`Failed to load print asset "${assetUrl}": invalid URL.`);
-  }
-  let response;
-  try {
-    response = await fetch(absoluteUrl, { mode: 'cors', credentials: 'same-origin' });
-  } catch (error) {
-    throw new Error(`Failed to load print asset "${absoluteUrl}": ${error.message || 'network or CORS request failed'}`);
-  }
-  if (!response.ok) throw new Error(`Failed to load print asset "${absoluteUrl}": HTTP ${response.status}`);
-  return blobToDataUrl(await response.blob());
-}
-
-async function inlinePrintAssets(clone) {
-  const urlAttributes = ['src', 'href', 'poster'];
-  const elements = [clone, ...clone.querySelectorAll('*')];
-  for (const element of elements) {
-    for (const attribute of urlAttributes) {
-      if (!element.hasAttribute(attribute)) continue;
-      const value = element.getAttribute(attribute);
-      if (!value || value.startsWith('#') || value.startsWith('data:')) continue;
-      const dataUrl = await loadPrintAssetAsDataUrl(value);
-      element.setAttribute(attribute, dataUrl);
-    }
-
-    if (element.hasAttribute('style')) {
-      const style = element.getAttribute('style');
-      const urls = [...style.matchAll(/url\((['"]?)([^)'"]+)\1\)/gi)];
-      let nextStyle = style;
-      for (const match of urls) {
-        const value = match[2];
-        if (value.startsWith('data:')) continue;
-        const dataUrl = await loadPrintAssetAsDataUrl(value);
-        nextStyle = nextStyle.replace(match[0], `url("${dataUrl}")`);
-      }
-      element.setAttribute('style', nextStyle);
-    }
-  }
-}
-
 async function renderDomToBitmap(element, options) {
   if (typeof document === 'undefined' || typeof window === 'undefined') throw new Error('DOM bitmap rendering requires a browser.');
   if (!element) throw new Error('No printable DOM element was found.');
@@ -284,25 +213,32 @@ async function renderDomToBitmap(element, options) {
   const heightDots = options.heightDots;
   if (!Number.isInteger(widthDots) || !Number.isInteger(heightDots)) throw new Error('Printer dimensions must be whole dots.');
   const sourceRect = element.getBoundingClientRect();
-  const scaleX = widthDots / Math.max(1, sourceRect.width);
-  const scaleY = options.useMeasuredHeight ? 1 : heightDots / Math.max(1, sourceRect.height);
-  const clone = element.cloneNode(true);
-  inlineComputedStyles(element, clone);
   const sourceWidth = options.sourceWidthPx || Math.max(1, sourceRect.width);
   const sourceHeight = options.sourceHeightPx || Math.max(1, sourceRect.height);
-  clone.style.setProperty('width', `${sourceWidth}px`);
-  if (options.sourceHeightPx) clone.style.setProperty('height', `${sourceHeight}px`);
-  clone.style.setProperty('transform', options.transform || 'none');
-  await inlinePrintAssets(clone);
-  const serialized = new XMLSerializer().serializeToString(clone);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sourceWidth}" height="${sourceHeight}" viewBox="0 0 ${sourceWidth} ${sourceHeight}"><foreignObject width="100%" height="100%">${serialized}</foreignObject></svg>`;
-  const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  const image = new Image();
-  await new Promise((resolve, reject) => {
-    image.onload = resolve;
-    image.onerror = () => reject(new Error('Unable to render the print layout from the data URL. Check print assets and fonts.'));
-    image.src = url;
-  });
+  const previousTransform = element.style.transform;
+  if (options.transform) element.style.setProperty('transform', options.transform);
+  let renderedCanvas;
+  try {
+    const html2canvasModule = await import('html2canvas');
+    const html2canvas = html2canvasModule.default;
+    renderedCanvas = await html2canvas(element, {
+      scale: 1,
+      width: sourceWidth,
+      height: sourceHeight,
+      windowWidth: Math.ceil(sourceWidth),
+      windowHeight: Math.ceil(sourceHeight),
+      foreignObjectRendering: false,
+      useCORS: true,
+      allowTaint: false,
+      backgroundColor: '#fff',
+      logging: false,
+    });
+  } finally {
+    if (options.transform) {
+      if (previousTransform) element.style.setProperty('transform', previousTransform);
+      else element.style.removeProperty('transform');
+    }
+  }
   const canvas = document.createElement('canvas');
   canvas.width = widthDots;
   canvas.height = heightDots;
@@ -310,7 +246,7 @@ async function renderDomToBitmap(element, options) {
   if (!context) throw new Error('Canvas 2D context is unavailable.');
   context.fillStyle = '#fff';
   context.fillRect(0, 0, widthDots, heightDots);
-  context.drawImage(image, 0, 0, sourceWidth, sourceHeight, 0, 0, widthDots, heightDots);
+  context.drawImage(renderedCanvas, 0, 0, renderedCanvas.width, renderedCanvas.height, 0, 0, widthDots, heightDots);
   const rgba = context.getImageData(0, 0, widthDots, heightDots).data;
   return { canvas, bitmap: encodeBitmap1Bit(rgba, widthDots, heightDots) };
 }
