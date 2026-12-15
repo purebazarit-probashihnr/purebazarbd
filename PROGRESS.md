@@ -909,3 +909,8 @@
 	- Files: `backend/tests/barcode-engine.test.js`.
 	- Decisions: The centred TSPL layout is intentional. Updated stale left-aligned coordinates and verified the strike line remains aligned with the centred original price.
 	- Validation: Full backend Jest suite passes (54 suites, 437 tests); frontend production build passes.
+
+- [x] Visible Bluetooth connect button on receipt and label screens
+	- Files: `frontend/src/components/common/bluetooth-print-button.jsx` and focused frontend Bluetooth tests.
+	- Decisions: Shared print controls show Connect Bluetooth above Print whenever disconnected; the tap calls `navigator.bluetooth.requestDevice` before any await, successful connections display the printer name and enable Print, and connection/print failures remain visible on screen.
+	- Validation: Focused Web Bluetooth tests pass (14/14); all backend Jest tests pass (54 suites, 437 tests); frontend production build passes.

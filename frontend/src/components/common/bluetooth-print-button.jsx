@@ -77,10 +77,12 @@ export default function BluetoothPrintButton({
     setNotice('');
     setError('');
     try {
-      const device = await navigator.bluetooth.requestDevice({
+      if (!navigator.bluetooth) throw new Error('Bluetooth unavailable on this browser or device.');
+      const deviceRequest = navigator.bluetooth.requestDevice({
         acceptAllDevices: true,
         optionalServices: OPTIONAL_SERVICES,
       });
+      const device = await deviceRequest;
       await managerRef.current.connect(device);
       setDeviceName(device.name || device.id);
     } catch (connectionError) {
@@ -131,6 +133,16 @@ export default function BluetoothPrintButton({
         <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${STATUS_DOT_CLASSES[status]}`} />
         {statusText}
       </span>
+      {!connected && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={connectPrinter}
+          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-green-600 bg-white px-4 py-2 text-sm font-semibold text-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {busy ? 'Connecting...' : 'Connect Bluetooth'}
+        </button>
+      )}
       <button
         type="button"
         disabled={printDisabled}
