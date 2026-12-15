@@ -149,12 +149,95 @@ function getBluetoothChunkSize(characteristic) {
   return Math.min(180, mtuChunk);
 }
 
+const PRINTER_SETTINGS_KEY_PREFIX = 'purebazar.bluetooth.printerSettings.';
+
+function clampMargin(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 0;
+  return Math.min(96, Math.max(0, Math.round(number)));
+}
+
+function normalizePrinterSettings(value = {}) {
+  const chunkSize = [100, 180, 240].includes(Number(value.chunkSize)) ? Number(value.chunkSize) : 180;
+  const delayMs = [0, 5, 10, 20].includes(Number(value.delayMs)) ? Number(value.delayMs) : 10;
+  const darkness = value.darkness === 'Darker' ? 'Darker' : 'Normal';
+  return {
+    leftMargin: clampMargin(value.leftMargin),
+    rightMargin: clampMargin(value.rightMargin),
+    chunkSize,
+    delayMs,
+    darkness,
+  };
+}
+
+function getPrinterSettings(deviceId) {
+  const id = deviceId || getLastPrinterId() || 'default';
+  try {
+    const saved = globalThis.localStorage?.getItem(`${PRINTER_SETTINGS_KEY_PREFIX}${id}`);
+    return normalizePrinterSettings(saved ? JSON.parse(saved) : {});
+  } catch {
+    return normalizePrinterSettings();
+  }
+}
+
+function savePrinterSettings(settings, deviceId) {
+  const id = deviceId || getLastPrinterId() || 'default';
+  const normalized = normalizePrinterSettings(settings);
+  globalThis.localStorage?.setItem(`${PRINTER_SETTINGS_KEY_PREFIX}${id}`, JSON.stringify(normalized));
+  return normalized;
+}
+
+function calculateReceiptCanvasLayout(paperWidth = '80mm', leftMargin = 0, rightMargin = 0) {
+  const canvasWidth = paperWidth === '58mm' ? 384 : 576;
+  const left = clampMargin(leftMargin);
+  const right = clampMargin(rightMargin);
+  const contentWidth = Math.max(1, canvasWidth - left - right);
+  return { canvasWidth, left, right, contentWidth };
+}
+
+function getDarknessThreshold(darkness = 'Normal') {
+  return darkness === 'Darker' ? 190 : 140;
+}
+
+function cropFullyWhiteRows(bitmap, widthDots, heightDots, keepBlankRows = 16) {
+  if (!(bitmap instanceof Uint8Array)) throw new Error('Bitmap bytes must be a Uint8Array.');
+  if (!Number.isInteger(widthDots) || !Number.isInteger(heightDots) || widthDots < 1 || heightDots < 1) {
+    throw new Error('Bitmap dimensions must be positive whole numbers.');
+  }
+  const bytesPerRow = Math.ceil(widthDots / 8);
+  if (bitmap.length !== bytesPerRow * heightDots) throw new Error('Bitmap byte length does not match its dimensions.');
+  let firstInkRow = -1;
+  let lastInkRow = -1;
+  for (let y = 0; y < heightDots; y += 1) {
+    for (let x = 0; x < bytesPerRow; x += 1) {
+      if (bitmap[y * bytesPerRow + x] !== 0) {
+        if (firstInkRow < 0) firstInkRow = y;
+        lastInkRow = y;
+        break;
+      }
+    }
+  }
+  if (firstInkRow < 0) {
+    const blankHeight = Math.max(0, Number.isInteger(keepBlankRows) ? keepBlankRows : 16);
+    return { bitmap: new Uint8Array(bytesPerRow * blankHeight), widthDots, heightDots: blankHeight };
+  }
+  const inkHeight = lastInkRow - firstInkRow + 1;
+  const blankRows = Math.max(0, Number.isInteger(keepBlankRows) ? keepBlankRows : 16);
+  const croppedHeight = inkHeight + blankRows;
+  const cropped = new Uint8Array(bytesPerRow * croppedHeight);
+  cropped.set(bitmap.slice(firstInkRow * bytesPerRow, (lastInkRow + 1) * bytesPerRow));
+  return { bitmap: cropped, widthDots, heightDots: croppedHeight };
+}
+
 async function sendBluetoothBytes(device, characteristic, bytes, options = {}) {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const onProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
   let offset = 0;
   const startedAt = Date.now();
-  let chunkSize = getBluetoothChunkSize(characteristic);
+  const configuredChunkSize = [100, 180, 240].includes(Number(options.chunkSize))
+    ? Number(options.chunkSize)
+    : getBluetoothChunkSize(characteristic);
+  let chunkSize = configuredChunkSize;
   let useWithoutResponse = Boolean(
     characteristic.properties.writeWithoutResponse
     && typeof characteristic.writeValueWithoutResponse === 'function'
@@ -427,56 +510,54 @@ function buildEscPosReceiptBands(widthDots, heightDots, bitmap) {
   return concatBytes(parts);
 }
 
-async function buildReceiptEscPosBitmap(element, paperWidth = '80mm') {
+async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = {}) {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
     throw new Error('Bluetooth receipt rendering requires a browser.');
   }
-  const widths = { '58mm': 384, '80mm': 576 };
-  const widthDots = widths[paperWidth] || 576;
-  let captureElement = findVisibleReceiptElement();
-  if (!captureElement && element) {
-    const rect = element.getBoundingClientRect();
-    const style = window.getComputedStyle(element);
-    if (rect.width > 0 && rect.height > 0 && style.display !== 'none'
-      && style.visibility !== 'hidden' && Number(style.opacity) > 0) {
-      captureElement = element;
-    }
-  }
+  const layout = calculateReceiptCanvasLayout(paperWidth, options.leftMargin, options.rightMargin);
+  const widthDots = layout.canvasWidth;
+  const source = element?.cloneNode(true) || findVisibleReceiptElement()?.cloneNode(true);
+  if (!source) throw new Error('The printable receipt DOM is not available.');
   let clone = null;
-  if (!captureElement) {
-    const source = element?.cloneNode(true) || document.querySelector('.receipt-sheet')?.cloneNode(true);
-    if (!source) throw new Error('The printable receipt DOM is not available.');
-    clone = source;
-    clone.style.cssText = [
-      'display:block',
-      'visibility:visible',
-      'opacity:1',
-      'position:fixed',
-      'left:0',
-      'top:0',
-      `width:${widthDots}px`,
-      'max-width:none',
-      'height:auto',
-      'z-index:1',
-      'pointer-events:none',
-      'background:#ffffff',
-    ].join(';');
-    document.body.appendChild(clone);
-    captureElement = clone;
-  }
+  clone = source;
+  clone.style.cssText = [
+    'display:block',
+    'visibility:hidden',
+    'opacity:1',
+    'position:fixed',
+    'left:-10000px',
+    'top:0',
+    `width:${layout.contentWidth}px`,
+    'max-width:none',
+    'height:auto',
+    'z-index:1',
+    'pointer-events:none',
+    'background:#ffffff',
+  ].join(';');
+  clone.querySelectorAll('*').forEach((node) => {
+    node.style.color = '#000000';
+    node.style.opacity = '1';
+    node.style.fontWeight = '600';
+    const fontSize = Number.parseFloat(window.getComputedStyle(node).fontSize) || 22;
+    node.style.fontSize = `${Math.max(22, fontSize)}px`;
+    node.style.imageRendering = 'pixelated';
+  });
+  clone.style.color = '#000000';
+  clone.style.fontSize = '22px';
+  clone.style.fontWeight = '600';
+  document.body.appendChild(clone);
   try {
-    await waitForReceiptCaptureAssets(captureElement);
-    const rect = captureElement.getBoundingClientRect();
-    const elementWidth = rect.width;
+    await waitForReceiptCaptureAssets(clone);
+    const rect = clone.getBoundingClientRect();
+    const elementWidth = layout.contentWidth;
     const elementHeight = rect.height;
     if (elementWidth <= 0 || elementHeight <= 0) {
       throw new Error('Receipt element has zero size.');
     }
     const html2canvasModule = await import('html2canvas');
     const html2canvas = html2canvasModule.default;
-    const scale = widthDots / elementWidth;
-    const renderedCanvas = await html2canvas(captureElement, {
-      scale,
+    const renderedCanvas = await html2canvas(clone, {
+      scale: 1,
       width: elementWidth,
       height: elementHeight,
       windowWidth: Math.ceil(elementWidth),
@@ -487,7 +568,7 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm') {
       allowTaint: false,
       logging: false,
     });
-    const heightDots = Math.max(1, Math.ceil(elementHeight * scale));
+    const heightDots = Math.max(1, Math.ceil(elementHeight));
     const canvas = document.createElement('canvas');
     canvas.width = widthDots;
     canvas.height = heightDots;
@@ -495,22 +576,44 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm') {
     if (!context) throw new Error('Canvas 2D context is unavailable.');
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, widthDots, heightDots);
-    context.drawImage(renderedCanvas, 0, 0, widthDots, heightDots);
+    context.drawImage(renderedCanvas, 0, 0, renderedCanvas.width, renderedCanvas.height, layout.left, 0, elementWidth, heightDots);
     const rgba = context.getImageData(0, 0, widthDots, heightDots).data;
-    const blackPixelCountBeforeThreshold = countBlackPixels(rgba, widthDots, heightDots, 160);
-    const bitmap = encodeBitmap1Bit(rgba, widthDots, heightDots, 160);
-    const blackPixelCount = countBlackBitmapPixels(bitmap, widthDots, heightDots);
+    const threshold = getDarknessThreshold(options.darkness);
+    const blackPixelCountBeforeThreshold = countBlackPixels(rgba, widthDots, heightDots, threshold);
+    const rawBitmap = encodeBitmap1Bit(rgba, widthDots, heightDots, threshold);
+    const cropped = cropFullyWhiteRows(rawBitmap, widthDots, heightDots, 16);
+    const bitmap = cropped.bitmap;
+    const finalHeight = cropped.heightDots;
+    const blackPixelCount = countBlackBitmapPixels(bitmap, widthDots, finalHeight);
     const fullyWhite = blackPixelCountBeforeThreshold === 0 || blackPixelCount === 0;
-    const previewUrl = canvas.toDataURL('image/png');
+    const previewCanvas = document.createElement('canvas');
+    previewCanvas.width = widthDots;
+    previewCanvas.height = finalHeight;
+    const previewContext = previewCanvas.getContext('2d', { willReadFrequently: true });
+    if (!previewContext) throw new Error('Canvas 2D context is unavailable.');
+    previewContext.fillStyle = '#ffffff';
+    previewContext.fillRect(0, 0, widthDots, finalHeight);
+    previewContext.fillStyle = '#000000';
+    for (let y = 0; y < finalHeight; y += 1) {
+      for (let byteX = 0; byteX < Math.ceil(widthDots / 8); byteX += 1) {
+        const packed = bitmap[y * Math.ceil(widthDots / 8) + byteX];
+        for (let bit = 0; bit < 8; bit += 1) {
+          const x = byteX * 8 + bit;
+          if (x >= widthDots) break;
+          if ((packed & (0x80 >> bit)) !== 0) previewContext.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+    const previewUrl = previewCanvas.toDataURL('image/png');
     return {
-      bytes: buildEscPosReceiptBands(widthDots, heightDots, bitmap),
+      bytes: buildEscPosReceiptBands(widthDots, finalHeight, bitmap),
       previewUrl,
       widthDots,
-      heightDots,
-      elementWidth,
-      elementHeight,
+      heightDots: finalHeight,
+      elementWidth: layout.contentWidth,
+      elementHeight: finalHeight,
       canvasWidth: canvas.width,
-      canvasHeight: canvas.height,
+      canvasHeight: finalHeight,
       blackPixelCountBeforeThreshold,
       blackPixelCount,
       fullyWhite,
@@ -548,6 +651,8 @@ function buildBluetoothTestPrintBytes() {
 
 module.exports = {
   OPTIONAL_SERVICES,
+  calculateReceiptCanvasLayout,
+  cropFullyWhiteRows,
   buildLabelTsplBitmap,
   buildReceiptEscPosBitmap,
   buildReceiptTsplBitmap,
@@ -561,9 +666,13 @@ module.exports = {
   discoverWritableCharacteristic,
   encodeBitmap1Bit,
   findVisibleReceiptElement,
+  getDarknessThreshold,
   getBluetoothChunkSize,
   getBluetoothStatusText,
   getLastPrinterId,
+  getPrinterSettings,
+  normalizePrinterSettings,
   rememberPrinter,
   sendBluetoothBytes,
+  savePrinterSettings,
 };

@@ -10,7 +10,12 @@ import { paymentMethodLabel } from '@/services/pos-screen-utils.cjs';
 import { prepareReceiptLogo } from '@/services/receipt-logo';
 import { T } from '@/i18n/language-provider';
 import BluetoothPrintButton from '@/components/common/bluetooth-print-button';
-import { buildReceiptEscPosBitmap, findVisibleReceiptElement } from '@/services/webBluetoothPrint';
+import {
+  buildReceiptEscPosBitmap,
+  findVisibleReceiptElement,
+  getPrinterSettings,
+  savePrinterSettings,
+} from '@/services/webBluetoothPrint';
 import './xprinter-print.css';
 
 const money = (value) => (Math.round((Number(value) + Number.EPSILON) * 100) / 100).toFixed(2);
@@ -131,8 +136,18 @@ function Receipt({ receipt }) {
 export default function InvoiceModal({ receipt, onClose }) {
   const [width, setWidth] = useState('80mm');
   const [printReady, setPrintReady] = useState(false);
+  const [printerSettings, setPrinterSettings] = useState(() => getPrinterSettings());
 
   useEffect(() => setPrintReady(true), []);
+
+  function updatePrinterSettings(patch) {
+    const next = savePrinterSettings({ ...printerSettings, ...patch });
+    setPrinterSettings(next);
+  }
+
+  function loadPrinterSettings(deviceId) {
+    setPrinterSettings(getPrinterSettings(deviceId));
+  }
 
   useEffect(() => {
     document.body.dataset.printMode = `receipt-${width}`;
@@ -168,16 +183,54 @@ export default function InvoiceModal({ receipt, onClose }) {
           <BluetoothPrintButton
             contentMode="receipt"
             label="Print"
-            buildBytes={async () => {
+            onPrinterSettingsDevice={loadPrinterSettings}
+            buildBytes={async (settings) => {
               const receiptDom = findVisibleReceiptElement();
               if (!receiptDom) throw new Error('The printable receipt DOM is not available.');
-              return buildReceiptEscPosBitmap(receiptDom, width);
+              return buildReceiptEscPosBitmap(receiptDom, width, settings);
             }}
             settings={(
-              <select aria-label="Paper width" value={width} onChange={(event) => setWidth(event.target.value)} className="rounded border border-slate-300 px-2 py-1">
-                <option value="80mm">80mm</option>
-                <option value="58mm">58mm</option>
-              </select>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-sm text-slate-700">
+                  Paper width
+                  <select aria-label="Paper width" value={width} onChange={(event) => setWidth(event.target.value)} className="mt-1 w-full rounded border border-slate-300 px-2 py-1">
+                    <option value="80mm">80mm</option>
+                    <option value="58mm">58mm</option>
+                  </select>
+                </label>
+                <label className="text-sm text-slate-700">
+                  Darkness
+                  <select aria-label="Darkness" value={printerSettings.darkness} onChange={(event) => updatePrinterSettings({ darkness: event.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1">
+                    <option value="Normal">Normal</option>
+                    <option value="Darker">Darker</option>
+                  </select>
+                </label>
+                <label className="text-sm text-slate-700">
+                  Left margin (dots)
+                  <input aria-label="Left margin (dots)" type="number" min="0" max="96" step="8" value={printerSettings.leftMargin} onChange={(event) => updatePrinterSettings({ leftMargin: event.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1" />
+                </label>
+                <label className="text-sm text-slate-700">
+                  Right margin (dots)
+                  <input aria-label="Right margin (dots)" type="number" min="0" max="96" step="8" value={printerSettings.rightMargin} onChange={(event) => updatePrinterSettings({ rightMargin: event.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1" />
+                </label>
+                <label className="text-sm text-slate-700">
+                  Chunk size
+                  <select aria-label="Chunk size" value={printerSettings.chunkSize} onChange={(event) => updatePrinterSettings({ chunkSize: event.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1">
+                    <option value="100">100 bytes</option>
+                    <option value="180">180 bytes</option>
+                    <option value="240">240 bytes</option>
+                  </select>
+                </label>
+                <label className="text-sm text-slate-700">
+                  Delay
+                  <select aria-label="Delay" value={printerSettings.delayMs} onChange={(event) => updatePrinterSettings({ delayMs: event.target.value })} className="mt-1 w-full rounded border border-slate-300 px-2 py-1">
+                    <option value="0">0 ms</option>
+                    <option value="5">5 ms</option>
+                    <option value="10">10 ms</option>
+                    <option value="20">20 ms</option>
+                  </select>
+                </label>
+              </div>
             )}
           />
         </div>
