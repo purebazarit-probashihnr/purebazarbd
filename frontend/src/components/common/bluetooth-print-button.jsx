@@ -7,6 +7,7 @@ import {
   getLastPrinterId,
   OPTIONAL_SERVICES,
   sendBluetoothBytes,
+  buildBluetoothTestPrintBytes,
 } from '@/services/webBluetoothPrint';
 
 const STATUS_DOT_CLASSES = {
@@ -31,6 +32,7 @@ export default function BluetoothPrintButton({
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [isPhone, setIsPhone] = useState(false);
+  const [preview, setPreview] = useState(null);
   const managerRef = useRef(null);
 
   useEffect(() => {
@@ -107,16 +109,70 @@ export default function BluetoothPrintButton({
     setBusy(true);
     setNotice('Sending...');
     setError('');
+    setPreview(null);
     try {
       if (document?.fonts?.ready) await document.fonts.ready;
-      const bytes = await buildBytes({});
+      const result = await buildBytes({});
+      const bytes = result instanceof Uint8Array ? result : result?.bytes;
       if (!(bytes instanceof Uint8Array)) throw new Error('Bluetooth printer output must be a Uint8Array.');
       if (!bytes || bytes.length === 0) throw new Error('There is no printer output to send.');
+      if (result && typeof result === 'object') {
+        if (Number(result.blackPixelCount) === 0) {
+          setNotice('Receipt rendered blank');
+          setPreview({
+            previewUrl: result.previewUrl || '',
+            totalBytes: bytes.length,
+            blackPixelCount: 0,
+            blackByteCount: Number(result.blackByteCount) || 0,
+          });
+          return;
+        }
+        setPreview({
+          previewUrl: result.previewUrl || '',
+          totalBytes: bytes.length,
+          blackPixelCount: Number(result.blackPixelCount) || 0,
+          blackByteCount: Number(result.blackByteCount) || 0,
+        });
+      }
       console.log(`[Bluetooth label TSPL] totalBytes=${bytes.length}`);
-      await sendBluetoothBytes(connection.device, connection.characteristic, bytes);
+      await sendBluetoothBytes(connection.device, connection.characteristic, bytes, {
+        delayMs: 10,
+        onProgress: ({ sent, total }) => {
+          const percent = total > 0 ? Math.floor((sent / total) * 100) : 100;
+          setNotice(`Sending ${percent}% (${sent} / ${total} bytes)`);
+        },
+      });
       setNotice('Sent to printer');
     } catch (printError) {
       setError(printError.message || 'Unable to send data to the Bluetooth printer.');
+      setNotice('');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function testPrint() {
+    const connection = managerRef.current?.getConnection();
+    if (!connection) return;
+    setBusy(true);
+    setNotice('Sending test print...');
+    setError('');
+    try {
+      const testOutput = buildBluetoothTestPrintBytes();
+      const sentParts = [];
+      for (const part of testOutput.parts) {
+        await sendBluetoothBytes(connection.device, connection.characteristic, part.bytes, {
+          delayMs: 10,
+          onProgress: ({ sent, total }) => {
+            const percent = total > 0 ? Math.floor((sent / total) * 100) : 100;
+            setNotice(`Test print ${part.name}: Sending ${percent}% (${sent} / ${total} bytes)`);
+          },
+        });
+        sentParts.push(part.name);
+      }
+      setNotice(`Test print sent: ${sentParts.join(' | ')}`);
+    } catch (testError) {
+      setError(testError.message || 'Unable to send the printer test.');
       setNotice('');
     } finally {
       setBusy(false);
@@ -129,6 +185,20 @@ export default function BluetoothPrintButton({
 
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      {preview && (
+        <div className="w-full rounded-lg border border-slate-200 bg-white p-2">
+          {preview.previewUrl && (
+            <img
+              src={preview.previewUrl}
+              alt="Rendered 1-bit printer bitmap preview"
+              className="mx-auto block max-h-64 w-auto border border-slate-200 bg-white"
+            />
+          )}
+          <p className="mt-2 text-xs text-slate-600">
+            Total bytes: {preview.totalBytes} · Black pixels: {preview.blackPixelCount} · Black bytes: {preview.blackByteCount}
+          </p>
+        </div>
+      )}
       <span role="status" className="inline-flex min-h-10 items-center gap-2 text-sm text-slate-700">
         <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${STATUS_DOT_CLASSES[status]}`} />
         {statusText}
@@ -158,6 +228,14 @@ export default function BluetoothPrintButton({
           <summary className="cursor-pointer text-sm font-medium text-slate-700">Printer settings</summary>
           <div className="mt-3 flex flex-col gap-3">
             {settings}
+            <button
+              type="button"
+              disabled={!connected || busy}
+              onClick={testPrint}
+              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Test print
+            </button>
           </div>
         </details>
       )}

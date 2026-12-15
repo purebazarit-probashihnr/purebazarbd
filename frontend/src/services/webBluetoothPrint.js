@@ -139,22 +139,52 @@ async function writeChunk(characteristic, chunk) {
   }
 }
 
+function getBluetoothChunkSize(characteristic) {
+  const mtu = Number(
+    characteristic?.mtu
+    ?? characteristic?.negotiatedMtu
+    ?? characteristic?.service?.device?.gatt?.mtu
+  );
+  const mtuChunk = Number.isFinite(mtu) && mtu > 3 ? Math.floor(mtu - 3) : 180;
+  return Math.min(180, mtuChunk);
+}
+
 async function sendBluetoothBytes(device, characteristic, bytes, options = {}) {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const onProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
   let offset = 0;
   const startedAt = Date.now();
+  let chunkSize = getBluetoothChunkSize(characteristic);
+  let useWithoutResponse = Boolean(
+    characteristic.properties.writeWithoutResponse
+    && typeof characteristic.writeValueWithoutResponse === 'function'
+  );
   const deviceLabel = device?.name || device?.id || 'printer';
   console.log(`[Bluetooth send] time=${new Date().toISOString()} bytes=${data.length} device=${deviceLabel}`);
   onProgress({ sent: 0, total: data.length, elapsedMs: 0 });
 
   while (offset < data.length) {
     if (!device.gatt.connected) throw new Error('The Bluetooth printer disconnected.');
-    const chunk = data.slice(offset, offset + 100);
-    await writeChunk(characteristic, chunk);
+    const chunk = data.slice(offset, offset + chunkSize);
+    try {
+      if (useWithoutResponse) {
+        await characteristic.writeValueWithoutResponse(chunk);
+      } else if (typeof characteristic.writeValueWithResponse === 'function') {
+        await characteristic.writeValueWithResponse(chunk);
+      } else {
+        await writeChunk(characteristic, chunk);
+      }
+    } catch (error) {
+      if (useWithoutResponse) {
+        useWithoutResponse = false;
+        chunkSize = 100;
+        continue;
+      }
+      throw error;
+    }
     offset += chunk.length;
     onProgress({ sent: offset, total: data.length, elapsedMs: Date.now() - startedAt });
-    if (offset < data.length) await wait(options.delayMs === undefined ? 20 : Math.max(0, Number(options.delayMs) || 0));
+    if (offset < data.length) await wait(options.delayMs === undefined ? 10 : Math.max(0, Number(options.delayMs) || 0));
   }
   console.log(`[Bluetooth send complete] time=${new Date().toISOString()} bytes=${offset} device=${deviceLabel}`);
   return { sent: offset, total: data.length, elapsedMs: Date.now() - startedAt };
@@ -182,6 +212,45 @@ function encodeBitmap1Bit(rgba, width, height, threshold = 155) {
     }
   }
   return output;
+}
+
+function countBlackPixels(rgba, width, height, threshold = 155) {
+  if (!rgba || !Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
+    throw new Error('Black-pixel count requires valid RGBA dimensions.');
+  }
+  let count = 0;
+  for (let pixel = 0; pixel < width * height; pixel += 1) {
+    const offset = pixel * 4;
+    if (rgba[offset + 3] === 0) continue;
+    const luminance = rgba[offset] * 0.299 + rgba[offset + 1] * 0.587 + rgba[offset + 2] * 0.114;
+    if (luminance < threshold) count += 1;
+  }
+  return count;
+}
+
+function countBlackBitmapBytes(bitmap) {
+  if (!(bitmap instanceof Uint8Array)) throw new Error('Bitmap bytes must be a Uint8Array.');
+  return Array.from(bitmap).filter((byte) => byte !== 0).length;
+}
+
+function countBlackBitmapPixels(bitmap, widthDots, heightDots) {
+  if (!(bitmap instanceof Uint8Array)) throw new Error('Bitmap bytes must be a Uint8Array.');
+  if (!Number.isInteger(widthDots) || !Number.isInteger(heightDots) || widthDots < 1 || heightDots < 1) {
+    throw new Error('Bitmap dimensions must be positive whole numbers.');
+  }
+  const bytesPerRow = Math.ceil(widthDots / 8);
+  if (bitmap.length !== bytesPerRow * heightDots) throw new Error('Bitmap byte length does not match its dimensions.');
+  let count = 0;
+  for (let y = 0; y < heightDots; y += 1) {
+    for (let byteX = 0; byteX < bytesPerRow; byteX += 1) {
+      const packed = bitmap[y * bytesPerRow + byteX];
+      for (let bit = 0; bit < 8; bit += 1) {
+        if (byteX * 8 + bit >= widthDots) break;
+        if ((packed & (0x80 >> bit)) !== 0) count += 1;
+      }
+    }
+  }
+  return count;
 }
 
 function concatBytes(parts) {
@@ -333,7 +402,56 @@ async function buildReceiptEscPosBitmap(element) {
     sourceWidthPx: rect?.width || (576 * 96 / 203),
     sourceHeightPx: sourceHeight,
   });
-  return buildEscPosReceiptBands(widthDots, heightDots, rendered.bitmap);
+  const previewCanvas = document.createElement('canvas');
+  previewCanvas.width = widthDots;
+  previewCanvas.height = heightDots;
+  const previewContext = previewCanvas.getContext('2d', { willReadFrequently: true });
+  if (!previewContext) throw new Error('Preview canvas 2D context is unavailable.');
+  previewContext.fillStyle = '#fff';
+  previewContext.fillRect(0, 0, widthDots, heightDots);
+  previewContext.fillStyle = '#000';
+  for (let y = 0; y < heightDots; y += 1) {
+    for (let x = 0; x < widthDots; x += 1) {
+      const byteIndex = y * Math.ceil(widthDots / 8) + Math.floor(x / 8);
+      if ((rendered.bitmap[byteIndex] & (0x80 >> (x % 8))) !== 0) {
+        previewContext.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+  const previewUrl = previewCanvas.toDataURL('image/png');
+  const blackPixelCount = countBlackBitmapPixels(rendered.bitmap, widthDots, heightDots);
+  return {
+    bytes: buildEscPosReceiptBands(widthDots, heightDots, rendered.bitmap),
+    previewUrl,
+    widthDots,
+    heightDots,
+    blackPixelCount,
+    blackByteCount: countBlackBitmapBytes(rendered.bitmap),
+  };
+}
+
+function buildBluetoothTestPrintBytes() {
+  const encoder = new TextEncoder();
+  const header = Uint8Array.of(0x1b, 0x40);
+  const text = concatBytes([encoder.encode('TEST 123'), Uint8Array.of(0x0a, 0x0a, 0x0a)]);
+  const widthBytes = 576 / 8;
+  const heightBytes = 40;
+  const rasterHeader = Uint8Array.of(
+    0x1d, 0x76, 0x30, 0x00,
+    widthBytes & 0xff, (widthBytes >> 8) & 0xff,
+    heightBytes & 0xff, (heightBytes >> 8) & 0xff,
+  );
+  const bar = new Uint8Array(widthBytes * heightBytes);
+  bar.fill(0xff);
+  const feeds = Uint8Array.of(0x0a, 0x0a, 0x0a, 0x0a);
+  return {
+    bytes: concatBytes([header, text, rasterHeader, bar, feeds]),
+    parts: [
+      { name: 'ESC @ + TEST 123 + 3 line feeds', bytes: concatBytes([header, text]) },
+      { name: 'GS v 0 576 x 40 fully black bar', bytes: concatBytes([rasterHeader, bar]) },
+      { name: '4 line feeds', bytes: feeds },
+    ],
+  };
 }
 
 module.exports = {
@@ -342,10 +460,15 @@ module.exports = {
   buildReceiptEscPosBitmap,
   buildReceiptTsplBitmap,
   buildEscPosReceiptBands,
+  buildBluetoothTestPrintBytes,
   buildTsplBitmap,
+  countBlackBitmapBytes,
+  countBlackBitmapPixels,
+  countBlackPixels,
   createBluetoothConnectionManager,
   discoverWritableCharacteristic,
   encodeBitmap1Bit,
+  getBluetoothChunkSize,
   getBluetoothStatusText,
   getLastPrinterId,
   rememberPrinter,

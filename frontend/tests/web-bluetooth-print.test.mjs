@@ -10,6 +10,11 @@ const {
   getLastPrinterId,
   OPTIONAL_SERVICES,
   sendBluetoothBytes,
+  getBluetoothChunkSize,
+  countBlackBitmapBytes,
+  countBlackPixels,
+  countBlackBitmapPixels,
+  buildBluetoothTestPrintBytes,
 } = bluetoothPrint;
 
 function installLocalStorage() {
@@ -171,13 +176,14 @@ test('reconnect failure retains the lost status', async () => {
   delete globalThis.localStorage;
 });
 
-test('sending uses 100-byte chunks with a 20 ms default delay', async () => {
+test('sending prefers negotiated MTU minus 3, capped at 180 bytes', async () => {
   const chunks = [];
   const sent = [];
   const device = { gatt: { connected: true } };
   const characteristic = {
-    properties: { write: true },
-    async writeValueWithResponse(chunk) {
+    mtu: 500,
+    properties: { writeWithoutResponse: true },
+    async writeValueWithoutResponse(chunk) {
       chunks.push([...chunk]);
       sent.push(...chunk);
     },
@@ -185,7 +191,8 @@ test('sending uses 100-byte chunks with a 20 ms default delay', async () => {
   const bytes = Uint8Array.from({ length: 250 }, (_, index) => index);
 
   await sendBluetoothBytes(device, characteristic, bytes, { delayMs: 0 });
-  assert.deepEqual(chunks.map((chunk) => chunk.length), [100, 100, 50]);
+  assert.equal(getBluetoothChunkSize(characteristic), 180);
+  assert.deepEqual(chunks.map((chunk) => chunk.length), [180, 70]);
   assert.deepEqual(sent, [...bytes]);
 });
 
@@ -200,14 +207,14 @@ test('sending stops on the first write error without resend or reconnect', async
     },
   };
   await assert.rejects(sendBluetoothBytes(device, characteristic, Uint8Array.from({ length: 250 }), { delayMs: 0 }), /printer write failed/);
-  assert.deepEqual(writes, [100]);
+  assert.deepEqual(writes, [180]);
 });
 
 test('disconnected status text instructs the user to connect', () => {
   assert.equal(getBluetoothStatusText('disconnected'), 'Not connected. Tap Connect Bluetooth.');
 });
 
-test('write with response uses 100-byte chunks', async () => {
+test('write method falls back to 100-byte response chunks after without-response throws', async () => {
   const writes = [];
   const device = { gatt: { connected: true } };
   const characteristic = {
@@ -218,16 +225,18 @@ test('write with response uses 100-byte chunks', async () => {
     },
     async writeValueWithoutResponse(chunk) {
       writes.push(['without-response', chunk.length]);
+      throw new Error('without response unavailable');
     },
   };
   await sendBluetoothBytes(device, characteristic, Uint8Array.from({ length: 190 }, (_, index) => index), { delayMs: 0 });
   assert.deepEqual(writes.map(([method, length]) => [method, length]), [
+    ['without-response', 97],
     ['with-response', 100],
     ['with-response', 90],
   ]);
 });
 
-test('chunker sends every byte in order in chunks of at most 100 bytes', async () => {
+test('chunker sends every byte in order with the negotiated chunk size', async () => {
   const writes = [];
   const device = { gatt: { connected: true } };
   const characteristic = {
@@ -241,8 +250,32 @@ test('chunker sends every byte in order in chunks of at most 100 bytes', async (
   await sendBluetoothBytes(device, characteristic, bytes, { delayMs: 0 });
 
   assert.deepEqual(writes.flat(), [...bytes]);
-  assert.ok(writes.every((chunk) => chunk.length <= 100));
-  assert.deepEqual(writes.map((chunk) => chunk.length), [100, 100, 37]);
+  assert.ok(writes.every((chunk) => chunk.length <= 180));
+  assert.deepEqual(writes.map((chunk) => chunk.length), [180, 57]);
+});
+
+test('black-pixel helpers detect blank and fully black bitmaps', () => {
+  const blankRgba = new Uint8ClampedArray(16 * 16 * 4).fill(255);
+  for (let index = 3; index < blankRgba.length; index += 4) blankRgba[index] = 255;
+  assert.equal(countBlackPixels(blankRgba, 16, 16), 0);
+
+  const bitmap = new Uint8Array(8);
+  bitmap.fill(0xff);
+  assert.equal(countBlackBitmapPixels(bitmap, 64, 1), 64);
+  assert.equal(countBlackBitmapBytes(bitmap), 8);
+});
+
+test('Bluetooth test print contains the three requested ESC/POS parts', () => {
+  const testOutput = buildBluetoothTestPrintBytes();
+  assert.equal(testOutput.parts.length, 3);
+  assert.equal(testOutput.parts[0].name, 'ESC @ + TEST 123 + 3 line feeds');
+  assert.match(new TextDecoder().decode(testOutput.parts[0].bytes), /TEST 123/);
+
+  const raster = testOutput.parts[1].bytes;
+  assert.deepEqual([...raster.slice(0, 8)], [0x1d, 0x76, 0x30, 0x00, 72, 0, 40, 0]);
+  assert.ok(raster.slice(8).every((byte) => byte === 0xff));
+  assert.equal(raster.length, 8 + 72 * 40);
+  assert.deepEqual([...testOutput.parts[2].bytes], [0x0a, 0x0a, 0x0a, 0x0a]);
 });
 
 test('print button shows an explicit connect action and requests Bluetooth directly from the tap', () => {
@@ -253,14 +286,18 @@ test('print button shows an explicit connect action and requests Bluetooth direc
   assert.match(source, /isPhone && available && !connected/);
   assert.match(source, /if \(typeof onUsbPrint === 'function'\) onUsbPrint\(\)/);
   assert.match(source, /document\.fonts\.ready/);
+  assert.match(source, /Sending \$\{percent\}% \(\$\{sent\} \/ \$\{total\} bytes\)/);
+  assert.match(source, /Test print sent:/);
+  assert.match(source, /Receipt rendered blank/);
+  assert.match(source, /Test print/);
   assert.doesNotMatch(source, /Exact 1-bit bitmap preview|bitmapPreviews|ExactBitmapPreview/);
   assert.doesNotMatch(source, /Try again|retryBluetooth/);
 });
 
 test('mobile bitmap rendering uses html2canvas without foreignObject or tainted canvases', () => {
   const source = readFileSync(new URL('../src/services/webBluetoothPrint.js', import.meta.url), 'utf8');
-  assert.match(source, /options\.delayMs === undefined \? 20/);
-  assert.match(source, /writeValueWithResponse\(chunk\)/);
+  assert.match(source, /options\.delayMs === undefined \? 10/);
+  assert.match(source, /writeValueWithoutResponse\(chunk\)/);
   assert.match(source, /html2canvas\(element/);
   assert.match(source, /foreignObjectRendering:\s*false/);
   assert.match(source, /useCORS:\s*true/);
