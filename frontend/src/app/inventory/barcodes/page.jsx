@@ -219,7 +219,8 @@ export default function BarcodesPage() {
               }}
             />
           </div>
-          <p className="mt-2 text-xs text-slate-600">Set Orientation to Landscape and Paper to 38 x 25 mm</p>
+          <p className="mt-2 text-xs text-slate-600">Label mode</p>
+          <p className="mt-1 text-xs text-slate-600">Set Orientation to Landscape and Paper to 38 x 25 mm</p>
         </Card>
       </div>
       <Card title="Printable preview" description={`${generated?.labels.length || 0} label${generated?.labels.length === 1 ? '' : 's'} in this batch`}>

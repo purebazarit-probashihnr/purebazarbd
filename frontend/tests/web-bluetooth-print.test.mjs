@@ -171,7 +171,7 @@ test('reconnect failure retains the lost status', async () => {
   delete globalThis.localStorage;
 });
 
-test('sending adapts down to 100 then 20-byte chunks and resumes at the failed offset', async () => {
+test('sending uses 100-byte chunks with a 20 ms default delay', async () => {
   const chunks = [];
   const sent = [];
   const device = { gatt: { connected: true } };
@@ -259,6 +259,8 @@ test('print button shows an explicit connect action and requests Bluetooth direc
 
 test('mobile bitmap rendering uses html2canvas without foreignObject or tainted canvases', () => {
   const source = readFileSync(new URL('../src/services/webBluetoothPrint.js', import.meta.url), 'utf8');
+  assert.match(source, /options\.delayMs === undefined \? 20/);
+  assert.match(source, /writeValueWithResponse\(chunk\)/);
   assert.match(source, /html2canvas\(element/);
   assert.match(source, /foreignObjectRendering:\s*false/);
   assert.match(source, /useCORS:\s*true/);
