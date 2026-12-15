@@ -17,6 +17,7 @@ const {
   encodeBitmap1Bit,
   calculateReceiptCanvasLayout,
   cropFullyWhiteRows,
+  shouldUseReceiptFallback,
   buildBluetoothTestPrintBytes,
 } = bluetoothPrint;
 
@@ -272,6 +273,12 @@ test('receipt margin math keeps a 576 or 384 dot canvas and draws at the left ma
   });
 });
 
+test('collapsed 16px receipt height triggers the visible-element fallback', () => {
+  assert.equal(shouldUseReceiptFallback(16, 120), true);
+  assert.equal(shouldUseReceiptFallback(361, 0), true);
+  assert.equal(shouldUseReceiptFallback(361, 120), false);
+});
+
 test('row cropping removes top and bottom white rows and keeps 16 blank rows', () => {
   const bytesPerRow = 2;
   const bitmap = new Uint8Array(bytesPerRow * 10);
@@ -375,8 +382,17 @@ test('mobile bitmap rendering uses html2canvas without foreignObject or tainted 
   assert.match(source, /rgba\[pixel \+ 3\] === 0/);
   assert.match(source, /blackPixelCountBeforeThreshold/);
   assert.match(source, /findVisibleReceiptElement/);
-  assert.match(source, /z-index:1/);
-  assert.match(source, /visibility:hidden/);
+  assert.match(source, /z-index:-1/);
+  assert.match(source, /visibility:visible/);
+  assert.match(source, /cloneNode\(true\)/);
+  assert.match(source, /position:fixed/);
+  assert.match(source, /min-height:0/);
+  assert.match(source, /overflow:visible/);
+  assert.match(source, /document\.fonts\.ready/);
+  assert.match(source, /wrapper\.scrollHeight/);
+  assert.match(source, /wrapper\.offsetHeight/);
+  assert.match(source, /Used fallback render/);
+  assert.match(source, /shouldUseReceiptFallback/);
   assert.match(source, /calculateReceiptCanvasLayout/);
   assert.match(source, /cropFullyWhiteRows/);
   assert.doesNotMatch(source, /<foreignObject\b|\bforeignObject\b|data:image\/svg\+xml|URL\.createObjectURL|new Blob\(\[svg\]/);
