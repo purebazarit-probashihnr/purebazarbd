@@ -954,3 +954,8 @@
 	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/common/bluetooth-print-button.jsx`, and focused frontend printer tests.
 	- Decisions: Bluetooth receipts use compact 22 px bold monospace text, 96 px logos, 25% tighter cloned spacing and solid 2 px divider lines, with 16 cropped blank rows and the final canvas height in the debug line. Defaults are 240 bytes/0 ms/Darker and writeWithoutResponse; write exceptions stop with no resend and offer a one-tap 180/10 fallback retry on the next Print tap. Raster height at most 1600 rows is one GS v0 block, while taller receipts use 512-row bands. Printer settings include four-preset sequential speed tests with timing/bytes-per-second results and per-preset saved selection. USB and browser printing remain unchanged.
 	- Validation: Frontend tests pass (122/122); all backend Jest suites pass (54 suites, 437 tests); frontend production build passes. No migration was run.
+
+- [x] BT-9 Receipt invoice and separator fixes
+	- Files: `frontend/src/components/pos/invoice-modal.jsx`, `frontend/src/components/pos/xprinter-print.css`, `frontend/src/services/webBluetoothPrint.js`, `frontend/src/services/receipt-escpos.cjs`, `frontend/src/services/bluetooth-raster-print.cjs`, and focused receipt tests.
+	- Decisions: Keep `Invoice: <number>` on its own wrapped 20 px bold DOM line directly under the date, preserve it in the Bluetooth clone, and use solid block separators with 10 px margins. Remove Nagad/barcode overlap with 10 px barcode spacing. Every receipt text line uses pure black and 700 weight; the selected Darkness threshold remains the single threshold for the whole receipt canvas.
+	- Validation: Frontend tests pass (125/125); frontend production build passes.

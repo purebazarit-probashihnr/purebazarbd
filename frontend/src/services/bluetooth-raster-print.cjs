@@ -273,6 +273,7 @@ function buildBluetoothReceiptBytes(receipt, createCanvas, logo = null, onBitmap
   for (const payment of receipt.payments || []) {
     context.fillText(`${paymentMethodLabel(payment.method)} ${money(payment.amount)}`, 572, y); y += 22;
   }
+  y += 10;
 
   context.textAlign = 'center';
   try {

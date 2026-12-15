@@ -23,7 +23,7 @@ test('receipt browser print isolates a visible body-level receipt container', ()
   assert.match(printCss, /#pos-print-area \{ display: block !important;[^}]*visibility: visible !important; \}/);
   assert.match(printCss, /#pos-print-area, #pos-print-area \* \{ visibility: visible !important; \}/);
   assert.match(invoice, /createPortal\([\s\S]*?<div id="pos-print-area">[\s\S]*?<Receipt receipt=\{receipt\} \/>[\s\S]*?document\.body/);
-  assert.match(invoice, /<div>Invoice: \{receipt\.orderNumber\}<\/div>/);
+  assert.match(invoice, /<div className="receipt-invoice">Invoice: \{receipt\.orderNumber\}<\/div>/);
   assert.match(invoice, /<OrderBarcode value=\{receipt\.orderNumber\} \/>/);
   assert.match(invoice, /useState\('80mm'\)/);
 });
@@ -31,11 +31,24 @@ test('receipt browser print isolates a visible body-level receipt container', ()
 test('receipt browser print uses black bold 80 mm and pixelated exact images', () => {
   assert.match(printCss, /@page \{ size: 80mm auto; margin: 0; \}/);
   assert.match(printCss, /width: 72mm;/);
-  assert.match(printCss, /font-size: 12pt; font-weight: 600; line-height: 1\.25;/);
+  assert.match(printCss, /font-size: 12pt; font-weight: 700; line-height: 1\.25;/);
   assert.match(printCss, /image-rendering: pixelated;/);
   assert.match(printCss, /color: #000 !important;[^}]*opacity: 1 !important;/);
   assert.match(invoice, /prepareReceiptLogo/);
   assert.match(invoice, /canvas\.width = totalModules \* moduleWidth/);
+});
+
+test('Bluetooth receipt DOM prints the invoice number as bold 20 px wrapped text', () => {
+  assert.match(invoice, /<div className="receipt-invoice">Invoice: \{receipt\.orderNumber\}<\/div>/);
+  assert.match(printCss, /\.receipt-invoice \{ font-size: 20px; font-weight: 700;[^}]*overflow-wrap: anywhere;/);
+  assert.match(printCss, /\.receipt-sheet \* \{ color: #000 !important; font-weight: 700 !important; \}/);
+  assert.doesNotMatch(printCss, /font-weight: 600/);
+});
+
+test('Bluetooth receipt separators use isolated 10 px blocks and barcode spacing', () => {
+  assert.match(printCss, /\.receipt-separator \{[^}]*margin: 10px 0;/);
+  assert.match(printCss, /\.receipt-barcode-wrap \{ margin-top: 10px; \}/);
+  assert.match(invoice, /<div className="receipt-separator" aria-hidden="true" \/>/);
 });
 
 test('receipt logo uses fetched data URLs and identifies logo load failures', () => {
@@ -74,7 +87,7 @@ test('Bluetooth receipt native lines preserve the USB receipt content', () => {
     return canvas;
   };
   const decoded = new TextDecoder().decode(buildReceiptEscPos(receipt, '80mm', canvas).bytes);
-  for (const line of ['PureBazar', 'COPY - Reprint', 'Tea', 'VAT: 2.00', 'Subtotal', 'VAT', 'TOTAL (BDT)', 'Cash', 'Thank you for shopping!']) {
+  for (const line of ['PureBazar', 'Invoice: POS-LINE', 'COPY - Reprint', 'Tea', 'VAT: 2.00', 'Subtotal', 'VAT', 'TOTAL (BDT)', 'Cash', 'Thank you for shopping!']) {
     assert.ok(decoded.includes(line), `missing Bluetooth receipt line: ${line}`);
   }
   assert.match(invoice, /Thank you for shopping!/);

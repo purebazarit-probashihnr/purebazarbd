@@ -92,10 +92,10 @@ function Receipt({ receipt }) {
         <ReceiptLogo />
         <strong className="receipt-title"><T>{"PureBazar"}</T></strong>
         <div>{new Date(receipt.soldAt || Date.now()).toLocaleString()}</div>
-        <div>Invoice: {receipt.orderNumber}</div>
+        <div className="receipt-invoice">Invoice: {receipt.orderNumber}</div>
         {receipt.isReprint && <strong className="receipt-reprint">COPY - Reprint</strong>}
       </div>
-      <hr />
+      <div className="receipt-separator" aria-hidden="true" />
       <table className="receipt-table">
         <thead><tr><th><T>{"Item"}</T></th><th className="r"><T>{"Qty"}</T></th><th className="r"><T>{"Price"}</T></th><th className="r"><T>{"Total"}</T></th></tr></thead>
         <tbody>
@@ -115,7 +115,7 @@ function Receipt({ receipt }) {
           ))}
         </tbody>
       </table>
-      <hr />
+      <div className="receipt-separator" aria-hidden="true" />
       <div className="receipt-row"><span><T>{"Subtotal"}</T></span><span>{money(receipt.subtotal)}</span></div>
       {Number(receipt.otherDiscountAmount) > 0 && <div className="receipt-row"><span><T>{"Discount"}</T></span><span>-{money(receipt.otherDiscountAmount)}</span></div>}
       {Number(receipt.shareholderDiscountAmount) > 0 && <div className="receipt-row"><span><T>{"Member discount"}</T></span><span>-{money(receipt.shareholderDiscountAmount)}</span></div>}

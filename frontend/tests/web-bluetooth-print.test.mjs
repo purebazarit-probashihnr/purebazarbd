@@ -24,6 +24,14 @@ const {
   BLUETOOTH_SPEED_PRESETS,
 } = bluetoothPrint;
 
+test('Bluetooth DOM capture preserves the invoice line and uses block separators', () => {
+  const source = readFileSync(new URL('../src/services/webBluetoothPrint.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /if \(\/\^Invoice:\\s\*\/\.test\(node\.textContent/);
+  assert.match(source, /clone\.querySelectorAll\('hr, \.receipt-separator'\)/);
+  assert.match(source, /rule\.style\.margin = '10px 0'/);
+  assert.match(source, /barcodeWrap\.style\.marginTop = '10px'/);
+});
+
 function installLocalStorage() {
   const entries = new Map();
   globalThis.localStorage = {

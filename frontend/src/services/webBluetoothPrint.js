@@ -528,22 +528,20 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = 
   let clone = null;
   let wrapper = null;
   clone = source;
-  clone.querySelectorAll('hr').forEach((rule) => {
+  clone.querySelectorAll('hr, .receipt-separator').forEach((rule) => {
     rule.style.border = '0';
     rule.style.borderTop = '2px solid #000000';
-    rule.style.margin = '4px 0';
-  });
-  clone.querySelectorAll('div').forEach((node) => {
-    if (/^Invoice:\s*/.test(node.textContent?.trim() || '') && node !== clone.querySelector('.receipt-barcode-wrap div')) {
-      node.remove();
-    }
+    rule.style.display = 'block';
+    rule.style.height = '0';
+    rule.style.margin = '10px 0';
+    rule.style.width = '100%';
   });
   const barcodeWrap = clone.querySelector('.receipt-barcode-wrap');
   if (barcodeWrap) {
-    const orderNumberNodes = Array.from(barcodeWrap.querySelectorAll('div')).filter((node) =>
-      node.textContent?.trim() && !node.textContent.includes('Thank you')
-    );
-    orderNumberNodes.forEach((node) => node.remove());
+    barcodeWrap.style.marginTop = '10px';
+    barcodeWrap.querySelectorAll('div').forEach((node) => {
+      node.style.lineHeight = '1.15';
+    });
   }
   wrapper = document.createElement('div');
   clone.style.cssText = [
@@ -580,6 +578,12 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = 
   clone.style.fontWeight = '700';
   clone.style.fontFamily = 'ui-monospace, "Courier New", monospace';
   clone.style.lineHeight = '0.94';
+  clone.querySelectorAll('.receipt-invoice').forEach((invoiceLine) => {
+    invoiceLine.style.fontSize = '20px';
+    invoiceLine.style.fontWeight = '700';
+    invoiceLine.style.lineHeight = '1.15';
+    invoiceLine.style.overflowWrap = 'anywhere';
+  });
   clone.querySelectorAll('.receipt-logo-img').forEach((logo) => {
     logo.style.maxHeight = '96px';
     logo.style.height = '96px';

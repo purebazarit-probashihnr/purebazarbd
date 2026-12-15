@@ -1,18 +1,20 @@
 ﻿/* Receipt layout on screen */
-.receipt-sheet { color: #000; font-family: 'Courier New', monospace; font-size: 12px; font-weight: 600; line-height: 1.25; width: 100%; }
+.receipt-sheet { color: #000; font-family: 'Courier New', monospace; font-size: 12px; font-weight: 700; line-height: 1.25; width: 100%; }
+.receipt-sheet * { color: #000 !important; font-weight: 700 !important; }
 .receipt-center { text-align: center; }
+.receipt-invoice { font-size: 20px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; word-break: break-word; }
 .receipt-logo-img { display: block; image-rendering: pixelated; height: auto; margin: 0 auto 3px; max-height: 20mm; max-width: 55mm; object-fit: contain; width: auto; }
 .receipt-logo-error { color: #b91c1c; display: block; font-size: 10px; margin: 0 auto 3px; text-align: center; }
 .receipt-reprint { display: block; font-size: 13px; margin-top: 3px; }
 .receipt-line-detail { display: block; font-size: 10px; }
 .receipt-title { display: block; font-size: 16px; font-weight: 700; }
-.receipt-sheet hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+.receipt-separator { border-top: 2px solid #000; box-sizing: border-box; height: 0; margin: 10px 0; width: 100%; }
 .receipt-table { border-collapse: collapse; width: 100%; }
 .receipt-table th, .receipt-table td { padding: 1px 2px; text-align: left; vertical-align: top; }
 .receipt-table .r { text-align: right; }
-.receipt-row { display: flex; justify-content: space-between; }
+.receipt-row { display: flex; justify-content: space-between; margin: 1px 0; }
 .receipt-grand { font-size: 14px; font-weight: 700; margin: 4px 0; }
-.receipt-barcode-wrap { margin-top: 8px; }
+.receipt-barcode-wrap { margin-top: 10px; }
 .receipt-barcode { image-rendering: pixelated; height: 12mm; max-width: 72mm; width: auto; }
 
 
@@ -32,9 +34,9 @@
   #pos-print-area { display: block !important; left: 0; margin: 0 !important; padding: 0 !important; position: absolute; top: 0; visibility: visible !important; }
   #pos-print-area, #pos-print-area * { visibility: visible !important; }
   [data-print-mode='receipt-80mm'] #pos-print-area { padding: 0 4mm !important; width: 80mm; }
-  [data-print-mode='receipt-80mm'] .receipt-sheet { color: #000 !important; font-size: 12pt; font-weight: 600; line-height: 1.25; width: 72mm; }
+  [data-print-mode='receipt-80mm'] .receipt-sheet { color: #000 !important; font-size: 12pt; font-weight: 700; line-height: 1.25; width: 72mm; }
   [data-print-mode='receipt-80mm'] .receipt-sheet * { color: #000 !important; opacity: 1 !important; }
   [data-print-mode='receipt-80mm'] .receipt-title, [data-print-mode='receipt-80mm'] .receipt-grand { font-weight: 700; }
   [data-print-mode='receipt-58mm'] #pos-print-area { padding: 0 2mm !important; width: 58mm; }
-  [data-print-mode='receipt-58mm'] .receipt-sheet { color: #000 !important; font-size: 10pt; font-weight: 600; line-height: 1.25; }
+  [data-print-mode='receipt-58mm'] .receipt-sheet { color: #000 !important; font-size: 10pt; font-weight: 700; line-height: 1.25; }
 }

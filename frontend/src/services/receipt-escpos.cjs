@@ -185,7 +185,7 @@ function buildReceiptEscPos(receipt, paperWidth, createCanvas, logo = null) {
   const receiptValue = receipt || {};
   const columns = NATIVE_COLUMNS[paperWidth];
   const commands = [];
-  const addLine = (text, align = 'left', bold = false, double = false) => addNativeLine(commands, text, align, bold, double);
+  const addLine = (text, align = 'left', bold = true, double = false) => addNativeLine(commands, text, align, bold, double);
 
   if (logo?.width && logo?.height && logo?.rgba) {
     const logoWidth = Math.min(320, logo.width);
@@ -202,7 +202,7 @@ function buildReceiptEscPos(receipt, paperWidth, createCanvas, logo = null) {
   }
   addLine('PureBazar', 'center', true, true);
   addLine(new Date(receiptValue.soldAt || Date.now()).toLocaleString(), 'center');
-  addLine(`Invoice: ${receiptValue.orderNumber || ''}`, 'center');
+  addLine(`Invoice: ${receiptValue.orderNumber || ''}`, 'center', true, true);
   if (receiptValue.isReprint) addLine('COPY - Reprint', 'center', true);
   addLine('-'.repeat(columns));
 
