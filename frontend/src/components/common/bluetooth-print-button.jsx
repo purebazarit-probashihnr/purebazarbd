@@ -9,6 +9,9 @@ import {
   OPTIONAL_SERVICES,
   sendBluetoothBytes,
   buildBluetoothTestPrintBytes,
+  buildBluetoothSpeedTestJob,
+  BLUETOOTH_SPEED_PRESETS,
+  savePrinterSettings,
 } from '@/services/webBluetoothPrint';
 
 const STATUS_DOT_CLASSES = {
@@ -42,6 +45,8 @@ export default function BluetoothPrintButton({
   const [isPhone, setIsPhone] = useState(false);
   const [preview, setPreview] = useState(null);
   const managerRef = useRef(null);
+  const fallbackRetryRef = useRef(false);
+  const [speedResults, setSpeedResults] = useState([]);
 
   useEffect(() => {
     const phone = window.matchMedia?.('(pointer: coarse)').matches
@@ -125,9 +130,14 @@ export default function BluetoothPrintButton({
     setNotice('Sending...');
     setError('');
     setPreview(null);
+    const useFallbackRetry = fallbackRetryRef.current;
+    fallbackRetryRef.current = false;
     try {
       if (document?.fonts?.ready) await document.fonts.ready;
-      const printerSettings = getPrinterSettings(connection.device?.id);
+      let printerSettings = getPrinterSettings(connection.device?.id);
+      if (useFallbackRetry) {
+        printerSettings = { ...printerSettings, chunkSize: 180, delayMs: 10 };
+      }
       const result = await buildBytes(printerSettings);
       const bytes = result instanceof Uint8Array ? result : result?.bytes;
       if (!(bytes instanceof Uint8Array)) throw new Error('Bluetooth printer output must be a Uint8Array.');
@@ -194,12 +204,59 @@ export default function BluetoothPrintButton({
         ? Math.round(sendResult.total * 1000 / sendResult.elapsedMs)
         : sendResult.total;
       setNotice(`Sent to printer · ${elapsedSeconds}s · ${bytesPerSecond} bytes/s`);
+      fallbackRetryRef.current = false;
     } catch (printError) {
+      if (!useFallbackRetry) fallbackRetryRef.current = true;
       setError(printError.message || 'Unable to send data to the Bluetooth printer.');
       setNotice('');
     } finally {
       setBusy(false);
     }
+  }
+
+  async function speedTest() {
+    const connection = managerRef.current?.getConnection();
+    if (!connection) return;
+    setBusy(true);
+    setError('');
+    setSpeedResults([]);
+    try {
+      if (document?.fonts?.ready) await document.fonts.ready;
+      const printerSettings = getPrinterSettings(connection.device?.id);
+      const receiptResult = await buildBytes(printerSettings);
+      const receiptBytes = receiptResult instanceof Uint8Array ? receiptResult : receiptResult?.bytes;
+      if (!(receiptBytes instanceof Uint8Array)) throw new Error('Bluetooth receipt output is unavailable.');
+      const results = [];
+      for (const preset of BLUETOOTH_SPEED_PRESETS) {
+        setNotice(`Speed test: printing ${preset.label}...`);
+        const job = buildBluetoothSpeedTestJob(receiptBytes, preset.label);
+        const sent = await sendBluetoothBytes(connection.device, connection.characteristic, job, {
+          chunkSize: preset.chunkSize,
+          delayMs: preset.delayMs,
+        });
+        const bytesPerSecond = sent.elapsedMs > 0
+          ? Math.round(sent.total * 1000 / sent.elapsedMs)
+          : sent.total;
+        results.push({ ...preset, elapsedMs: sent.elapsedMs, bytes: sent.total, bytesPerSecond });
+        setSpeedResults([...results]);
+      }
+      setNotice('Speed test complete. Choose a preset below.');
+    } catch (speedError) {
+      setError(speedError.message || 'Unable to run the Bluetooth speed test.');
+      setNotice('');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function choosePreset(preset) {
+    const deviceId = managerRef.current?.getConnection()?.device?.id || getLastPrinterId();
+    savePrinterSettings({
+      ...getPrinterSettings(deviceId),
+      chunkSize: preset.chunkSize,
+      delayMs: preset.delayMs,
+    }, deviceId);
+    setNotice(`Saved printer preset ${preset.label} (${preset.chunkSize}/${preset.delayMs} ms).`);
   }
 
   async function testPrint() {
@@ -288,6 +345,33 @@ export default function BluetoothPrintButton({
           <summary className="cursor-pointer text-sm font-medium text-slate-700">Printer settings</summary>
           <div className="mt-3 flex flex-col gap-3">
             {settings}
+            {speedResults.length > 0 && (
+              <div className="rounded border border-slate-200 p-2">
+                {speedResults.map((preset) => (
+                  <div key={preset.label} className="flex items-center justify-between gap-2 border-b border-slate-100 py-1 last:border-0">
+                    <span className="text-xs text-slate-700">
+                      {preset.label}: {(preset.elapsedMs / 1000).toFixed(2)}s · {preset.bytesPerSecond} bytes/s
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => choosePreset(preset)}
+                      className="rounded border border-slate-300 px-2 py-1 text-xs font-medium"
+                    >
+                      Use
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              disabled={!connected || busy}
+              onClick={speedTest}
+              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-green-600 bg-white px-3 py-2 text-sm font-medium text-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Speed test
+            </button>
             <button
               type="button"
               disabled={!connected || busy}

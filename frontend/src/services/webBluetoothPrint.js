@@ -8,6 +8,12 @@ const OPTIONAL_SERVICES = [
 ];
 const DEVICE_ID_KEY = 'purebazar.bluetooth.deviceId';
 const CHARACTERISTIC_UUID_KEY = 'purebazar.bluetooth.characteristicUuid';
+const BLUETOOTH_SPEED_PRESETS = [
+  { chunkSize: 100, delayMs: 10, label: '100/10' },
+  { chunkSize: 180, delayMs: 10, label: '180/10' },
+  { chunkSize: 240, delayMs: 0, label: '240/0' },
+  { chunkSize: 240, delayMs: 5, label: '240/5' },
+];
 
 function rememberPrinter(deviceId, characteristicUuid) {
   globalThis.localStorage.setItem(DEVICE_ID_KEY, deviceId);
@@ -158,9 +164,9 @@ function clampMargin(value) {
 }
 
 function normalizePrinterSettings(value = {}) {
-  const chunkSize = [100, 180, 240].includes(Number(value.chunkSize)) ? Number(value.chunkSize) : 180;
-  const delayMs = [0, 5, 10, 20].includes(Number(value.delayMs)) ? Number(value.delayMs) : 10;
-  const darkness = value.darkness === 'Darker' ? 'Darker' : 'Normal';
+  const chunkSize = [100, 180, 240].includes(Number(value.chunkSize)) ? Number(value.chunkSize) : 240;
+  const delayMs = [0, 5, 10, 20].includes(Number(value.delayMs)) ? Number(value.delayMs) : 0;
+  const darkness = value.darkness === 'Normal' ? 'Normal' : 'Darker';
   return {
     leftMargin: clampMargin(value.leftMargin),
     rightMargin: clampMargin(value.rightMargin),
@@ -240,7 +246,7 @@ async function sendBluetoothBytes(device, characteristic, bytes, options = {}) {
   const startedAt = Date.now();
   const configuredChunkSize = [100, 180, 240].includes(Number(options.chunkSize))
     ? Number(options.chunkSize)
-    : getBluetoothChunkSize(characteristic);
+    : 240;
   let chunkSize = configuredChunkSize;
   let useWithoutResponse = Boolean(
     characteristic.properties.writeWithoutResponse
@@ -262,11 +268,6 @@ async function sendBluetoothBytes(device, characteristic, bytes, options = {}) {
         await writeChunk(characteristic, chunk);
       }
     } catch (error) {
-      if (useWithoutResponse) {
-        useWithoutResponse = false;
-        chunkSize = 100;
-        continue;
-      }
       throw error;
     }
     offset += chunk.length;
@@ -499,8 +500,9 @@ function buildEscPosReceiptBands(widthDots, heightDots, bitmap) {
     throw new Error('ESC/POS bitmap byte length does not match its dimensions.');
   }
   const parts = [Uint8Array.of(0x1b, 0x40)];
-  for (let bandY = 0; bandY < heightDots; bandY += 128) {
-    const bandHeight = Math.min(128, heightDots - bandY);
+  const bandSize = heightDots <= 1600 ? heightDots : 512;
+  for (let bandY = 0; bandY < heightDots; bandY += bandSize) {
+    const bandHeight = Math.min(bandSize, heightDots - bandY);
     parts.push(Uint8Array.of(
       0x1d, 0x76, 0x30, 0x00,
       bytesPerRow & 0xff, (bytesPerRow >> 8) & 0xff,
@@ -526,6 +528,23 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = 
   let clone = null;
   let wrapper = null;
   clone = source;
+  clone.querySelectorAll('hr').forEach((rule) => {
+    rule.style.border = '0';
+    rule.style.borderTop = '2px solid #000000';
+    rule.style.margin = '4px 0';
+  });
+  clone.querySelectorAll('div').forEach((node) => {
+    if (/^Invoice:\s*/.test(node.textContent?.trim() || '') && node !== clone.querySelector('.receipt-barcode-wrap div')) {
+      node.remove();
+    }
+  });
+  const barcodeWrap = clone.querySelector('.receipt-barcode-wrap');
+  if (barcodeWrap) {
+    const orderNumberNodes = Array.from(barcodeWrap.querySelectorAll('div')).filter((node) =>
+      node.textContent?.trim() && !node.textContent.includes('Thank you')
+    );
+    orderNumberNodes.forEach((node) => node.remove());
+  }
   wrapper = document.createElement('div');
   clone.style.cssText = [
     'display:block',
@@ -546,14 +565,27 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = 
   clone.querySelectorAll('*').forEach((node) => {
     node.style.color = '#000000';
     node.style.opacity = '1';
-    node.style.fontWeight = '600';
+    node.style.fontWeight = '700';
+    node.style.fontFamily = 'ui-monospace, "Courier New", monospace';
+    node.style.lineHeight = '0.94';
     const fontSize = Number.parseFloat(window.getComputedStyle(node).fontSize) || 22;
     node.style.fontSize = `${Math.max(22, fontSize)}px`;
     node.style.imageRendering = 'pixelated';
+    if (node.tagName === 'TD' || node.tagName === 'TH') {
+      node.style.padding = '1px';
+    }
   });
   clone.style.color = '#000000';
   clone.style.fontSize = '22px';
-  clone.style.fontWeight = '600';
+  clone.style.fontWeight = '700';
+  clone.style.fontFamily = 'ui-monospace, "Courier New", monospace';
+  clone.style.lineHeight = '0.94';
+  clone.querySelectorAll('.receipt-logo-img').forEach((logo) => {
+    logo.style.maxHeight = '96px';
+    logo.style.height = '96px';
+    logo.style.width = 'auto';
+    logo.style.margin = '0 auto';
+  });
   wrapper.className = [
     visible.parentElement?.className || '',
     visible.className || '',
@@ -734,8 +766,10 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = 
       blackPixelCount,
       fullyWhite,
       debug: usedFallback
-        ? `Used fallback render · Measured ${measuredElementWidth}x${Math.ceil(measuredElementHeight)}`
-        : fullyWhite ? 'Debug: canvas is fully white or receipt element produced no dark pixels.' : '',
+        ? `Used fallback render · Measured ${measuredElementWidth}x${Math.ceil(measuredElementHeight)} · Final canvas height ${finalHeight}px`
+        : fullyWhite
+          ? `Debug: canvas is fully white or receipt element produced no dark pixels. · Final canvas height ${finalHeight}px`
+          : `Final canvas height ${finalHeight}px`,
       blackByteCount: countBlackBitmapBytes(bitmap),
     };
   } finally {
@@ -768,6 +802,17 @@ function buildBluetoothTestPrintBytes() {
   };
 }
 
+function buildBluetoothSpeedTestJob(receiptBytes, presetLabel) {
+  const encoder = new TextEncoder();
+  const label = encoder.encode(`Speed ${presetLabel}\n`);
+  return concatBytes([
+    Uint8Array.of(0x1b, 0x40),
+    label,
+    Uint8Array.of(0x0a),
+    receiptBytes instanceof Uint8Array ? receiptBytes : Uint8Array.from(receiptBytes),
+  ]);
+}
+
 module.exports = {
   OPTIONAL_SERVICES,
   calculateReceiptCanvasLayout,
@@ -777,6 +822,8 @@ module.exports = {
   buildReceiptTsplBitmap,
   buildEscPosReceiptBands,
   buildBluetoothTestPrintBytes,
+  buildBluetoothSpeedTestJob,
+  BLUETOOTH_SPEED_PRESETS,
   buildTsplBitmap,
   countBlackBitmapBytes,
   countBlackBitmapPixels,
