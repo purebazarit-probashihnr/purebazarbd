@@ -17,6 +17,12 @@ const STATUS_DOT_CLASSES = {
   lost: 'bg-red-500',
 };
 
+function formatElementSize(result) {
+  const width = Number(result.elementWidth) || 0;
+  const height = Number(result.elementHeight) || 0;
+  return `${width}x${height} px`;
+}
+
 export default function BluetoothPrintButton({
   contentMode,
   buildBytes,
@@ -118,12 +124,25 @@ export default function BluetoothPrintButton({
       if (!bytes || bytes.length === 0) throw new Error('There is no printer output to send.');
       if (result && typeof result === 'object') {
         if (Number(result.blackPixelCount) === 0) {
-          setNotice('Receipt rendered blank');
+          setNotice([
+            'Receipt rendered blank',
+            `Element ${formatElementSize(result)}`,
+            `Canvas ${result.canvasWidth || 0}x${result.canvasHeight || 0}`,
+            `Black before threshold: ${Number(result.blackPixelCountBeforeThreshold) || 0}`,
+            `Black after threshold: 0`,
+          ].join(' · '));
           setPreview({
             previewUrl: result.previewUrl || '',
             totalBytes: bytes.length,
             blackPixelCount: 0,
             blackByteCount: Number(result.blackByteCount) || 0,
+            elementWidth: Number(result.elementWidth) || 0,
+            elementHeight: Number(result.elementHeight) || 0,
+            canvasWidth: Number(result.canvasWidth) || 0,
+            canvasHeight: Number(result.canvasHeight) || 0,
+            blackPixelCountBeforeThreshold: Number(result.blackPixelCountBeforeThreshold) || 0,
+            blackPixelCountAfterThreshold: Number(result.blackPixelCount) || 0,
+            debug: result.debug || '',
           });
           return;
         }
@@ -132,7 +151,20 @@ export default function BluetoothPrintButton({
           totalBytes: bytes.length,
           blackPixelCount: Number(result.blackPixelCount) || 0,
           blackByteCount: Number(result.blackByteCount) || 0,
+          elementWidth: Number(result.elementWidth) || 0,
+          elementHeight: Number(result.elementHeight) || 0,
+          canvasWidth: Number(result.canvasWidth) || 0,
+          canvasHeight: Number(result.canvasHeight) || 0,
+          blackPixelCountBeforeThreshold: Number(result.blackPixelCountBeforeThreshold) || 0,
+          blackPixelCountAfterThreshold: Number(result.blackPixelCount) || 0,
+          debug: result.debug || '',
         });
+        setNotice([
+          `Element ${formatElementSize(result)}`,
+          `Canvas ${result.canvasWidth || 0}x${result.canvasHeight || 0}`,
+          `Black before threshold: ${Number(result.blackPixelCountBeforeThreshold) || 0}`,
+          `Black after threshold: ${Number(result.blackPixelCount) || 0}`,
+        ].join(' · '));
       }
       console.log(`[Bluetooth label TSPL] totalBytes=${bytes.length}`);
       await sendBluetoothBytes(connection.device, connection.characteristic, bytes, {
@@ -197,6 +229,13 @@ export default function BluetoothPrintButton({
           <p className="mt-2 text-xs text-slate-600">
             Total bytes: {preview.totalBytes} · Black pixels: {preview.blackPixelCount} · Black bytes: {preview.blackByteCount}
           </p>
+          <p className="mt-1 text-xs text-slate-600">
+            Element: {preview.elementWidth}x{preview.elementHeight} px · Canvas: {preview.canvasWidth}x{preview.canvasHeight} px
+          </p>
+          <p className="text-xs text-slate-600">
+            Black pixels before threshold: {preview.blackPixelCountBeforeThreshold} · after threshold: {preview.blackPixelCountAfterThreshold}
+          </p>
+          {preview.debug && <p className="text-xs font-medium text-red-700">{preview.debug}</p>}
         </div>
       )}
       <span role="status" className="inline-flex min-h-10 items-center gap-2 text-sm text-slate-700">

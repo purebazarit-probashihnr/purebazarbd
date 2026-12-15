@@ -10,7 +10,7 @@ import { paymentMethodLabel } from '@/services/pos-screen-utils.cjs';
 import { prepareReceiptLogo } from '@/services/receipt-logo';
 import { T } from '@/i18n/language-provider';
 import BluetoothPrintButton from '@/components/common/bluetooth-print-button';
-import { buildReceiptEscPosBitmap } from '@/services/webBluetoothPrint';
+import { buildReceiptEscPosBitmap, findVisibleReceiptElement } from '@/services/webBluetoothPrint';
 import './xprinter-print.css';
 
 const money = (value) => (Math.round((Number(value) + Number.EPSILON) * 100) / 100).toFixed(2);
@@ -82,7 +82,7 @@ function OrderBarcode({ value }) {
 function Receipt({ receipt }) {
   const payments = receipt.payments || [];
   return (
-    <div className="receipt-sheet">
+    <div className="receipt-sheet" data-bluetooth-receipt="true">
       <div className="receipt-center">
         <ReceiptLogo />
         <strong className="receipt-title"><T>{"PureBazar"}</T></strong>
@@ -169,9 +169,9 @@ export default function InvoiceModal({ receipt, onClose }) {
             contentMode="receipt"
             label="Print"
             buildBytes={async () => {
-              const receiptDom = document.querySelector('#pos-print-area .receipt-sheet');
+              const receiptDom = findVisibleReceiptElement();
               if (!receiptDom) throw new Error('The printable receipt DOM is not available.');
-              return buildReceiptEscPosBitmap(receiptDom);
+              return buildReceiptEscPosBitmap(receiptDom, width);
             }}
             settings={(
               <select aria-label="Paper width" value={width} onChange={(event) => setWidth(event.target.value)} className="rounded border border-slate-300 px-2 py-1">
