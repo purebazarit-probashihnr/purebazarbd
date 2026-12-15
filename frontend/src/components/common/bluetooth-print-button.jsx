@@ -5,6 +5,7 @@ import {
   createBluetoothConnectionManager,
   getBluetoothStatusText,
   getLastPrinterId,
+  getPrinterSettings,
   OPTIONAL_SERVICES,
   sendBluetoothBytes,
   buildBluetoothTestPrintBytes,
@@ -30,6 +31,7 @@ export default function BluetoothPrintButton({
   onUsbPrint,
   settings,
   label = 'Print',
+  onPrinterSettingsDevice,
 }) {
   const [available, setAvailable] = useState(false);
   const [status, setStatus] = useState('disconnected');
@@ -56,6 +58,9 @@ export default function BluetoothPrintButton({
       if (nextStatus === 'connected') {
         const connection = manager.getConnection();
         setDeviceName(connection?.device.name || connection?.device.id || '');
+        if (typeof onPrinterSettingsDevice === 'function') {
+          onPrinterSettingsDevice(connection?.device?.id || getLastPrinterId());
+        }
       }
     });
     managerRef.current = manager;
@@ -66,7 +71,10 @@ export default function BluetoothPrintButton({
       try {
         const devices = await navigator.bluetooth.getDevices();
         const lastDevice = devices.find((candidate) => candidate.id === lastPrinterId);
-        if (lastDevice) await manager.reconnect(lastDevice);
+        if (lastDevice) {
+          await manager.reconnect(lastDevice);
+          if (typeof onPrinterSettingsDevice === 'function') onPrinterSettingsDevice(lastPrinterId);
+        }
       } catch (reconnectError) {
         if (active) setError(reconnectError.message || 'Unable to reconnect to the Bluetooth printer.');
       }
@@ -93,6 +101,7 @@ export default function BluetoothPrintButton({
       const device = await deviceRequest;
       await managerRef.current.connect(device);
       setDeviceName(device.name || device.id);
+      if (typeof onPrinterSettingsDevice === 'function') onPrinterSettingsDevice(device.id);
     } catch (connectionError) {
       setError(connectionError.message || 'Unable to connect to the Bluetooth printer.');
     } finally {
@@ -118,7 +127,8 @@ export default function BluetoothPrintButton({
     setPreview(null);
     try {
       if (document?.fonts?.ready) await document.fonts.ready;
-      const result = await buildBytes({});
+      const printerSettings = getPrinterSettings(connection.device?.id);
+      const result = await buildBytes(printerSettings);
       const bytes = result instanceof Uint8Array ? result : result?.bytes;
       if (!(bytes instanceof Uint8Array)) throw new Error('Bluetooth printer output must be a Uint8Array.');
       if (!bytes || bytes.length === 0) throw new Error('There is no printer output to send.');
@@ -167,14 +177,19 @@ export default function BluetoothPrintButton({
         ].join(' · '));
       }
       console.log(`[Bluetooth label TSPL] totalBytes=${bytes.length}`);
-      await sendBluetoothBytes(connection.device, connection.characteristic, bytes, {
-        delayMs: 10,
+      const sendResult = await sendBluetoothBytes(connection.device, connection.characteristic, bytes, {
+        delayMs: printerSettings.delayMs,
+        chunkSize: printerSettings.chunkSize,
         onProgress: ({ sent, total }) => {
           const percent = total > 0 ? Math.floor((sent / total) * 100) : 100;
           setNotice(`Sending ${percent}% (${sent} / ${total} bytes)`);
         },
       });
-      setNotice('Sent to printer');
+      const elapsedSeconds = (sendResult.elapsedMs / 1000).toFixed(2);
+      const bytesPerSecond = sendResult.elapsedMs > 0
+        ? Math.round(sendResult.total * 1000 / sendResult.elapsedMs)
+        : sendResult.total;
+      setNotice(`Sent to printer · ${elapsedSeconds}s · ${bytesPerSecond} bytes/s`);
     } catch (printError) {
       setError(printError.message || 'Unable to send data to the Bluetooth printer.');
       setNotice('');
@@ -190,11 +205,13 @@ export default function BluetoothPrintButton({
     setNotice('Sending test print...');
     setError('');
     try {
+      const printerSettings = getPrinterSettings(connection.device?.id);
       const testOutput = buildBluetoothTestPrintBytes();
       const sentParts = [];
       for (const part of testOutput.parts) {
         await sendBluetoothBytes(connection.device, connection.characteristic, part.bytes, {
-          delayMs: 10,
+          delayMs: printerSettings.delayMs,
+          chunkSize: printerSettings.chunkSize,
           onProgress: ({ sent, total }) => {
             const percent = total > 0 ? Math.floor((sent / total) * 100) : 100;
             setNotice(`Test print ${part.name}: Sending ${percent}% (${sent} / ${total} bytes)`);

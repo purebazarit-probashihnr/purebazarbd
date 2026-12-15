@@ -939,3 +939,8 @@
 	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/pos/invoice-modal.jsx`, `frontend/src/components/common/bluetooth-print-button.jsx`, and `frontend/tests/web-bluetooth-print.test.mjs`.
 	- Decisions: Bluetooth-only receipt capture finds the visible dialog receipt, waits for fonts/images/barcode assets, and falls back to a visible fixed 384/576 px body clone rather than the hidden print portal. html2canvas renders at the selected exact width with white background and no foreignObject; transparent pixels are white and dark alpha pixels use luminance below 160. Status shows element/canvas dimensions and black counts before/after threshold, plus a fully-white or zero-size debug line. USB/browser printing and printer speed behavior remain unchanged.
 	- Validation: Frontend tests pass (115/115); frontend production build passes; all backend Jest tests pass (54 suites, 437 tests). No migration was run.
+
+- [x] BT-6 Bluetooth receipt sharpness margins and speed
+	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/common/bluetooth-print-button.jsx`, `frontend/src/components/pos/invoice-modal.jsx`, and focused frontend printer tests.
+	- Decisions: Bluetooth receipts use a hidden laid-out clone at the exact 384/576-dot content width, pure-black bold text, darkness thresholds, per-device margin/chunk/delay localStorage settings, a final 576/384-dot canvas, cropped bitmap rows with 16 blank rows retained, and ESC/POS 4-line feed/cut output. USB and label TSPL paths remain unchanged.
+	- Validation: Frontend tests pass (118/118); all backend Jest suites pass (54 suites, 437 tests); frontend production build passes. No migration was run.

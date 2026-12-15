@@ -15,6 +15,8 @@ const {
   countBlackPixels,
   countBlackBitmapPixels,
   encodeBitmap1Bit,
+  calculateReceiptCanvasLayout,
+  cropFullyWhiteRows,
   buildBluetoothTestPrintBytes,
 } = bluetoothPrint;
 
@@ -255,6 +257,40 @@ test('chunker sends every byte in order with the negotiated chunk size', async (
   assert.deepEqual(writes.map((chunk) => chunk.length), [180, 57]);
 });
 
+test('receipt margin math keeps a 576 or 384 dot canvas and draws at the left margin', () => {
+  assert.deepEqual(calculateReceiptCanvasLayout('80mm', 24, 32), {
+    canvasWidth: 576,
+    left: 24,
+    right: 32,
+    contentWidth: 520,
+  });
+  assert.deepEqual(calculateReceiptCanvasLayout('58mm', 16, 8), {
+    canvasWidth: 384,
+    left: 16,
+    right: 8,
+    contentWidth: 360,
+  });
+});
+
+test('row cropping removes top and bottom white rows and keeps 16 blank rows', () => {
+  const bytesPerRow = 2;
+  const bitmap = new Uint8Array(bytesPerRow * 10);
+  bitmap[bytesPerRow * 3] = 0x80;
+  bitmap[bytesPerRow * 7 + 1] = 0x01;
+  const cropped = cropFullyWhiteRows(bitmap, 16, 10, 16);
+  assert.equal(cropped.heightDots, 21);
+  assert.equal(cropped.bitmap.length, bytesPerRow * 21);
+  assert.equal(cropped.bitmap[0], 0x80);
+  assert.equal(cropped.bitmap[cropped.bitmap.length - 1], 0);
+});
+
+test('fully white bitmap cropping retains only the configured blank rows', () => {
+  const bitmap = new Uint8Array(72 * 8);
+  const cropped = cropFullyWhiteRows(bitmap, 576, 8, 16);
+  assert.equal(cropped.heightDots, 16);
+  assert.ok(cropped.bitmap.every((byte) => byte === 0));
+});
+
 test('black-pixel helpers detect blank and fully black bitmaps', () => {
   const blankRgba = new Uint8ClampedArray(16 * 16 * 4).fill(255);
   for (let index = 3; index < blankRgba.length; index += 4) blankRgba[index] = 255;
@@ -340,6 +376,9 @@ test('mobile bitmap rendering uses html2canvas without foreignObject or tainted 
   assert.match(source, /blackPixelCountBeforeThreshold/);
   assert.match(source, /findVisibleReceiptElement/);
   assert.match(source, /z-index:1/);
+  assert.match(source, /visibility:hidden/);
+  assert.match(source, /calculateReceiptCanvasLayout/);
+  assert.match(source, /cropFullyWhiteRows/);
   assert.doesNotMatch(source, /<foreignObject\b|\bforeignObject\b|data:image\/svg\+xml|URL\.createObjectURL|new Blob\(\[svg\]/);
 });
 
@@ -347,5 +386,9 @@ test('receipt and label screens use the shared visible Bluetooth connection cont
   const receiptSource = readFileSync(new URL('../src/components/pos/invoice-modal.jsx', import.meta.url), 'utf8');
   const labelSource = readFileSync(new URL('../src/app/inventory/barcodes/page.jsx', import.meta.url), 'utf8');
   assert.match(receiptSource, /<BluetoothPrintButton/);
+  assert.match(receiptSource, /Left margin \(dots\)/);
+  assert.match(receiptSource, /Right margin \(dots\)/);
+  assert.match(receiptSource, /Chunk size/);
+  assert.match(receiptSource, /Darkness/);
   assert.match(labelSource, /<BluetoothPrintButton/);
 });
