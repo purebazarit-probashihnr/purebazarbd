@@ -122,6 +122,10 @@ function createBluetoothConnectionManager(onStatusChange = () => {}) {
   };
 }
 
+function wait(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
 async function writeChunk(characteristic, chunk) {
   const properties = characteristic.properties;
   if (properties.write && typeof characteristic.writeValueWithResponse === 'function') {

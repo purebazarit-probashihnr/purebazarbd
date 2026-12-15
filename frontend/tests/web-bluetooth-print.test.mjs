@@ -245,14 +245,21 @@ test('chunker sends every byte in order in chunks of at most 100 bytes', async (
   assert.deepEqual(writes.map((chunk) => chunk.length), [100, 100, 37]);
 });
 
-test('print button shows an always-visible status line and has no retry or bitmap preview', () => {
+test('print button shows an explicit connect action and requests Bluetooth directly from the tap', () => {
   const source = readFileSync(new URL('../src/components/common/bluetooth-print-button.jsx', import.meta.url), 'utf8');
-  assert.match(source, /Connect Bluetooth/);
-  assert.match(source, /Change/);
-  assert.match(source, /Bluetooth unavailable/);
+  assert.match(source, />\s*\{busy \? 'Connecting...' : 'Connect Bluetooth'\}\s*<\/button>/);
+  assert.match(source, /const deviceRequest = navigator\.bluetooth\.requestDevice\(\{/);
+  assert.ok(source.indexOf('const deviceRequest = navigator.bluetooth.requestDevice') < source.indexOf('const device = await deviceRequest'));
   assert.match(source, /isPhone && available && !connected/);
   assert.match(source, /if \(typeof onUsbPrint === 'function'\) onUsbPrint\(\)/);
   assert.match(source, /document\.fonts\.ready/);
   assert.doesNotMatch(source, /Exact 1-bit bitmap preview|bitmapPreviews|ExactBitmapPreview/);
   assert.doesNotMatch(source, /Try again|retryBluetooth/);
+});
+
+test('receipt and label screens use the shared visible Bluetooth connection control', () => {
+  const receiptSource = readFileSync(new URL('../src/components/pos/invoice-modal.jsx', import.meta.url), 'utf8');
+  const labelSource = readFileSync(new URL('../src/app/inventory/barcodes/page.jsx', import.meta.url), 'utf8');
+  assert.match(receiptSource, /<BluetoothPrintButton/);
+  assert.match(labelSource, /<BluetoothPrintButton/);
 });
