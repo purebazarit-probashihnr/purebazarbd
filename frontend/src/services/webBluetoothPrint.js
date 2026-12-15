@@ -223,6 +223,60 @@ function inlineComputedStyles(source, clone) {
   });
 }
 
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error(`Failed to encode print asset "${blob.type || 'unknown type'}" as a data URL.`));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function loadPrintAssetAsDataUrl(assetUrl) {
+  if (!assetUrl || assetUrl.startsWith('data:')) return assetUrl;
+  let absoluteUrl = assetUrl;
+  try {
+    absoluteUrl = new URL(assetUrl, document.baseURI).href;
+  } catch {
+    throw new Error(`Failed to load print asset "${assetUrl}": invalid URL.`);
+  }
+  let response;
+  try {
+    response = await fetch(absoluteUrl, { mode: 'cors', credentials: 'same-origin' });
+  } catch (error) {
+    throw new Error(`Failed to load print asset "${absoluteUrl}": ${error.message || 'network or CORS request failed'}`);
+  }
+  if (!response.ok) throw new Error(`Failed to load print asset "${absoluteUrl}": HTTP ${response.status}`);
+  return blobToDataUrl(await response.blob());
+}
+
+async function inlinePrintAssets(clone) {
+  const urlAttributes = ['src', 'href', 'poster'];
+  const elements = [clone, ...clone.querySelectorAll('*')];
+  for (const element of elements) {
+    for (const attribute of urlAttributes) {
+      if (!element.hasAttribute(attribute)) continue;
+      const value = element.getAttribute(attribute);
+      if (!value || value.startsWith('#') || value.startsWith('data:')) continue;
+      const dataUrl = await loadPrintAssetAsDataUrl(value);
+      element.setAttribute(attribute, dataUrl);
+    }
+
+    if (element.hasAttribute('style')) {
+      const style = element.getAttribute('style');
+      const urls = [...style.matchAll(/url\((['"]?)([^)'"]+)\1\)/gi)];
+      let nextStyle = style;
+      for (const match of urls) {
+        const value = match[2];
+        if (value.startsWith('data:')) continue;
+        const dataUrl = await loadPrintAssetAsDataUrl(value);
+        nextStyle = nextStyle.replace(match[0], `url("${dataUrl}")`);
+      }
+      element.setAttribute('style', nextStyle);
+    }
+  }
+}
+
 async function renderDomToBitmap(element, options) {
   if (typeof document === 'undefined' || typeof window === 'undefined') throw new Error('DOM bitmap rendering requires a browser.');
   if (!element) throw new Error('No printable DOM element was found.');
@@ -239,30 +293,26 @@ async function renderDomToBitmap(element, options) {
   clone.style.setProperty('width', `${sourceWidth}px`);
   if (options.sourceHeightPx) clone.style.setProperty('height', `${sourceHeight}px`);
   clone.style.setProperty('transform', options.transform || 'none');
+  await inlinePrintAssets(clone);
   const serialized = new XMLSerializer().serializeToString(clone);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sourceWidth}" height="${sourceHeight}" viewBox="0 0 ${sourceWidth} ${sourceHeight}"><foreignObject width="100%" height="100%">${serialized}</foreignObject></svg>`;
-  const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  try {
-    const image = new Image();
-    await new Promise((resolve, reject) => {
-      image.onload = resolve;
-      image.onerror = () => reject(new Error('Unable to render the print layout.'));
-      image.src = url;
-    });
-    const canvas = document.createElement('canvas');
-    canvas.width = widthDots;
-    canvas.height = heightDots;
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) throw new Error('Canvas 2D context is unavailable.');
-    context.fillStyle = '#fff';
-    context.fillRect(0, 0, widthDots, heightDots);
-    context.drawImage(image, 0, 0, sourceWidth, sourceHeight, 0, 0, widthDots, heightDots);
-    const rgba = context.getImageData(0, 0, widthDots, heightDots).data;
-    return { canvas, bitmap: encodeBitmap1Bit(rgba, widthDots, heightDots) };
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  const image = new Image();
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = () => reject(new Error('Unable to render the print layout from the data URL. Check print assets and fonts.'));
+    image.src = url;
+  });
+  const canvas = document.createElement('canvas');
+  canvas.width = widthDots;
+  canvas.height = heightDots;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('Canvas 2D context is unavailable.');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, widthDots, heightDots);
+  context.drawImage(image, 0, 0, sourceWidth, sourceHeight, 0, 0, widthDots, heightDots);
+  const rgba = context.getImageData(0, 0, widthDots, heightDots).data;
+  return { canvas, bitmap: encodeBitmap1Bit(rgba, widthDots, heightDots) };
 }
 
 async function buildLabelTsplBitmap(element, sizeKey, copies, horizontalOffsetMm = 0) {

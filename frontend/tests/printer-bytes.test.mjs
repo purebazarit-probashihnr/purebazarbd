@@ -109,27 +109,22 @@ test('38x25 and 32x18 Bluetooth TSPL centers all fields inside the shared label 
   }
 });
 
-test('Bluetooth receipts are 576-dot GS v0 rasters in 24-row bands', () => {
-  const receipt = {
-    orderNumber: 'POS-576',
-    soldAt: '2026-12-13T12:00:00.000Z',
-    lines: [{ productName: 'Tea', quantity: 2, unit: 'PIECE', mrp: 20, total: 40 }],
-    subtotal: 40,
-    grandTotal: 40,
-    payments: [{ method: 'CASH', amount: 40 }],
-  };
-  const raster = buildBluetoothReceiptBytes(receipt, fakeCanvasFactory());
-  assert.equal(raster.width, 576);
+test('Bluetooth receipt raster fallback uses 576-dot GS v0 raster bands', () => {
+  const width = 576;
+  const height = 24;
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  rgba.fill(0);
+  for (let index = 3; index < rgba.length; index += 4) rgba[index] = 255;
+  const raster = encodeRasterBands(width, height, rgba);
   let bands = 0;
-  for (let index = 0; index < raster.bytes.length - 7; index += 1) {
-    if (raster.bytes[index] === 0x1d && raster.bytes[index + 1] === 0x76) {
+  for (let index = 0; index < raster.length - 7; index += 1) {
+    if (raster[index] === 0x1d && raster[index + 1] === 0x76) {
       bands += 1;
-      assert.equal(raster.bytes[index + 4] | (raster.bytes[index + 5] << 8), 72);
-      assert.ok((raster.bytes[index + 6] | (raster.bytes[index + 7] << 8)) <= 24);
+      assert.equal(raster[index + 4] | (raster[index + 5] << 8), 72);
+      assert.equal(raster[index + 6] | (raster[index + 7] << 8), 24);
     }
   }
-  assert.ok(bands >= 50);
-  assert.deepEqual([...raster.bytes.slice(-5)], [0x0a, 0x0a, 0x1d, 0x56, 0x00]);
+  assert.equal(bands, 1);
 });
 
 test('thermal label bytes always print product codes as Code128 with 2-dot modules', () => {

@@ -914,3 +914,8 @@
 	- Files: `frontend/src/components/common/bluetooth-print-button.jsx` and focused frontend Bluetooth tests.
 	- Decisions: Shared print controls show Connect Bluetooth above Print whenever disconnected; the tap calls `navigator.bluetooth.requestDevice` before any await, successful connections display the printer name and enable Print, and connection/print failures remain visible on screen.
 	- Validation: Focused Web Bluetooth tests pass (14/14); all backend Jest tests pass (54 suites, 437 tests); frontend production build passes.
+
+- [x] Fix mobile print canvas taint
+	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/services/receipt-logo.js`, receipt/label print views, CSS, and focused frontend tests.
+	- Decisions: Mobile DOM bitmap rendering uses a `data:image/svg+xml` foreignObject URL instead of a blob URL; clone images and CSS image URLs are fetched and converted to data URLs before canvas rendering; the own-frontend receipt logo is fetched as a data URL and cache; receipt logo and print asset failures identify the failing asset/URL. External logo use is not required because `/brand/receipt-logo.png` is served locally.
+	- Validation: Frontend tests pass (111/111); frontend production build passes; all backend Jest tests pass (54 suites, 437 tests).

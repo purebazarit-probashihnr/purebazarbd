@@ -2,6 +2,7 @@
 .receipt-sheet { color: #000; font-family: 'Courier New', monospace; font-size: 12px; font-weight: 600; line-height: 1.25; width: 100%; }
 .receipt-center { text-align: center; }
 .receipt-logo-img { display: block; image-rendering: pixelated; height: auto; margin: 0 auto 3px; max-height: 20mm; max-width: 55mm; object-fit: contain; width: auto; }
+.receipt-logo-error { color: #b91c1c; display: block; font-size: 10px; margin: 0 auto 3px; text-align: center; }
 .receipt-reprint { display: block; font-size: 13px; margin-top: 3px; }
 .receipt-line-detail { display: block; font-size: 10px; }
 .receipt-title { display: block; font-size: 16px; font-weight: 700; }
