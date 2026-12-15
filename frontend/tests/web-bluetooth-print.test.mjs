@@ -14,6 +14,7 @@ const {
   countBlackBitmapBytes,
   countBlackPixels,
   countBlackBitmapPixels,
+  encodeBitmap1Bit,
   buildBluetoothTestPrintBytes,
 } = bluetoothPrint;
 
@@ -265,6 +266,35 @@ test('black-pixel helpers detect blank and fully black bitmaps', () => {
   assert.equal(countBlackBitmapBytes(bitmap), 8);
 });
 
+test('small receipt DOM with text and bar produces black pixels', () => {
+  const width = 96;
+  const height = 32;
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  rgba.fill(255);
+  for (let index = 3; index < rgba.length; index += 4) rgba[index] = 255;
+  for (let y = 4; y < 8; y += 1) {
+    for (let x = 20; x < 76; x += 1) {
+      const offset = (y * width + x) * 4;
+      rgba[offset] = 0;
+      rgba[offset + 1] = 0;
+      rgba[offset + 2] = 0;
+    }
+  }
+  for (let y = 14; y < 28; y += 1) {
+    for (let x = 30; x < 66; x += 1) {
+      if ((x - 30) % 6 < 3) {
+        const offset = (y * width + x) * 4;
+        rgba[offset] = 0;
+        rgba[offset + 1] = 0;
+        rgba[offset + 2] = 0;
+      }
+    }
+  }
+  assert.ok(countBlackPixels(rgba, width, height, 160) > 0);
+  const bitmap = encodeBitmap1Bit(rgba, width, height, 160);
+  assert.ok(countBlackBitmapPixels(bitmap, width, height) > 0);
+});
+
 test('Bluetooth test print contains the three requested ESC/POS parts', () => {
   const testOutput = buildBluetoothTestPrintBytes();
   assert.equal(testOutput.parts.length, 3);
@@ -302,6 +332,14 @@ test('mobile bitmap rendering uses html2canvas without foreignObject or tainted 
   assert.match(source, /foreignObjectRendering:\s*false/);
   assert.match(source, /useCORS:\s*true/);
   assert.match(source, /allowTaint:\s*false/);
+  assert.match(source, /backgroundColor:\s*'#ffffff'/);
+  assert.match(source, /const widths = \{ '58mm': 384, '80mm': 576 \}/);
+  assert.match(source, /document\.fonts\.ready/);
+  assert.match(source, /luminance < threshold/);
+  assert.match(source, /rgba\[pixel \+ 3\] === 0/);
+  assert.match(source, /blackPixelCountBeforeThreshold/);
+  assert.match(source, /findVisibleReceiptElement/);
+  assert.match(source, /z-index:1/);
   assert.doesNotMatch(source, /<foreignObject\b|\bforeignObject\b|data:image\/svg\+xml|URL\.createObjectURL|new Blob\(\[svg\]/);
 });
 

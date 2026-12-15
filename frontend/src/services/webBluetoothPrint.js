@@ -190,7 +190,7 @@ async function sendBluetoothBytes(device, characteristic, bytes, options = {}) {
   return { sent: offset, total: data.length, elapsedMs: Date.now() - startedAt };
 }
 
-function encodeBitmap1Bit(rgba, width, height, threshold = 155) {
+function encodeBitmap1Bit(rgba, width, height, threshold = 160) {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
     throw new Error('Bitmap dimensions must be positive whole numbers.');
   }
@@ -214,7 +214,7 @@ function encodeBitmap1Bit(rgba, width, height, threshold = 155) {
   return output;
 }
 
-function countBlackPixels(rgba, width, height, threshold = 155) {
+function countBlackPixels(rgba, width, height, threshold = 160) {
   if (!rgba || !Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
     throw new Error('Black-pixel count requires valid RGBA dimensions.');
   }
@@ -366,6 +366,43 @@ async function buildReceiptTsplBitmap(element, paperWidth) {
   return concatBytes([prefix, bitmapCommand, rendered.bitmap, encoder.encode('\r\nPRINT 1,1')]);
 }
 
+function findVisibleReceiptElement() {
+  if (typeof document === 'undefined') return null;
+  const candidates = Array.from(document.querySelectorAll('[data-bluetooth-receipt="true"], .receipt-sheet'));
+  return candidates.find((element) => {
+    const style = window.getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    return style.display !== 'none'
+      && style.visibility !== 'hidden'
+      && Number(style.opacity) > 0
+      && rect.width > 0
+      && rect.height > 0
+      && rect.left >= 0
+      && rect.top >= 0
+      && rect.left < window.innerWidth;
+  }) || null;
+}
+
+async function waitForReceiptCaptureAssets(element) {
+  if (document?.fonts?.ready) await document.fonts.ready;
+  const images = Array.from(element.querySelectorAll('img'));
+  await Promise.all(images.map(async (image) => {
+    if (image.complete && image.naturalWidth > 0) return;
+    await new Promise((resolve) => {
+      image.addEventListener('load', resolve, { once: true });
+      image.addEventListener('error', resolve, { once: true });
+    });
+    if (typeof image.decode === 'function') {
+      try { await image.decode(); } catch {}
+    }
+  }));
+  const barcodeSvgs = Array.from(element.querySelectorAll('svg, [class*="barcode"] canvas'));
+  if (barcodeSvgs.length > 0) {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
 function buildEscPosReceiptBands(widthDots, heightDots, bitmap) {
   if (!Number.isInteger(widthDots) || !Number.isInteger(heightDots) || widthDots < 1 || heightDots < 1) {
     throw new Error('ESC/POS bitmap dimensions must be positive whole numbers.');
@@ -390,44 +427,99 @@ function buildEscPosReceiptBands(widthDots, heightDots, bitmap) {
   return concatBytes(parts);
 }
 
-async function buildReceiptEscPosBitmap(element) {
-  if (!element) throw new Error('The printable receipt DOM is not available.');
-  const widthDots = 576;
-  const rect = element.getBoundingClientRect();
-  const sourceHeight = rect?.height || 1;
-  const heightDots = Math.max(1, Math.ceil(sourceHeight * 203 / 96));
-  const rendered = await renderDomToBitmap(element, {
-    widthDots,
-    heightDots,
-    sourceWidthPx: rect?.width || (576 * 96 / 203),
-    sourceHeightPx: sourceHeight,
-  });
-  const previewCanvas = document.createElement('canvas');
-  previewCanvas.width = widthDots;
-  previewCanvas.height = heightDots;
-  const previewContext = previewCanvas.getContext('2d', { willReadFrequently: true });
-  if (!previewContext) throw new Error('Preview canvas 2D context is unavailable.');
-  previewContext.fillStyle = '#fff';
-  previewContext.fillRect(0, 0, widthDots, heightDots);
-  previewContext.fillStyle = '#000';
-  for (let y = 0; y < heightDots; y += 1) {
-    for (let x = 0; x < widthDots; x += 1) {
-      const byteIndex = y * Math.ceil(widthDots / 8) + Math.floor(x / 8);
-      if ((rendered.bitmap[byteIndex] & (0x80 >> (x % 8))) !== 0) {
-        previewContext.fillRect(x, y, 1, 1);
-      }
+async function buildReceiptEscPosBitmap(element, paperWidth = '80mm') {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    throw new Error('Bluetooth receipt rendering requires a browser.');
+  }
+  const widths = { '58mm': 384, '80mm': 576 };
+  const widthDots = widths[paperWidth] || 576;
+  let captureElement = findVisibleReceiptElement();
+  if (!captureElement && element) {
+    const rect = element.getBoundingClientRect();
+    const style = window.getComputedStyle(element);
+    if (rect.width > 0 && rect.height > 0 && style.display !== 'none'
+      && style.visibility !== 'hidden' && Number(style.opacity) > 0) {
+      captureElement = element;
     }
   }
-  const previewUrl = previewCanvas.toDataURL('image/png');
-  const blackPixelCount = countBlackBitmapPixels(rendered.bitmap, widthDots, heightDots);
-  return {
-    bytes: buildEscPosReceiptBands(widthDots, heightDots, rendered.bitmap),
-    previewUrl,
-    widthDots,
-    heightDots,
-    blackPixelCount,
-    blackByteCount: countBlackBitmapBytes(rendered.bitmap),
-  };
+  let clone = null;
+  if (!captureElement) {
+    const source = element?.cloneNode(true) || document.querySelector('.receipt-sheet')?.cloneNode(true);
+    if (!source) throw new Error('The printable receipt DOM is not available.');
+    clone = source;
+    clone.style.cssText = [
+      'display:block',
+      'visibility:visible',
+      'opacity:1',
+      'position:fixed',
+      'left:0',
+      'top:0',
+      `width:${widthDots}px`,
+      'max-width:none',
+      'height:auto',
+      'z-index:1',
+      'pointer-events:none',
+      'background:#ffffff',
+    ].join(';');
+    document.body.appendChild(clone);
+    captureElement = clone;
+  }
+  try {
+    await waitForReceiptCaptureAssets(captureElement);
+    const rect = captureElement.getBoundingClientRect();
+    const elementWidth = rect.width;
+    const elementHeight = rect.height;
+    if (elementWidth <= 0 || elementHeight <= 0) {
+      throw new Error('Receipt element has zero size.');
+    }
+    const html2canvasModule = await import('html2canvas');
+    const html2canvas = html2canvasModule.default;
+    const scale = widthDots / elementWidth;
+    const renderedCanvas = await html2canvas(captureElement, {
+      scale,
+      width: elementWidth,
+      height: elementHeight,
+      windowWidth: Math.ceil(elementWidth),
+      windowHeight: Math.ceil(elementHeight),
+      backgroundColor: '#ffffff',
+      foreignObjectRendering: false,
+      useCORS: true,
+      allowTaint: false,
+      logging: false,
+    });
+    const heightDots = Math.max(1, Math.ceil(elementHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = widthDots;
+    canvas.height = heightDots;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('Canvas 2D context is unavailable.');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, widthDots, heightDots);
+    context.drawImage(renderedCanvas, 0, 0, widthDots, heightDots);
+    const rgba = context.getImageData(0, 0, widthDots, heightDots).data;
+    const blackPixelCountBeforeThreshold = countBlackPixels(rgba, widthDots, heightDots, 160);
+    const bitmap = encodeBitmap1Bit(rgba, widthDots, heightDots, 160);
+    const blackPixelCount = countBlackBitmapPixels(bitmap, widthDots, heightDots);
+    const fullyWhite = blackPixelCountBeforeThreshold === 0 || blackPixelCount === 0;
+    const previewUrl = canvas.toDataURL('image/png');
+    return {
+      bytes: buildEscPosReceiptBands(widthDots, heightDots, bitmap),
+      previewUrl,
+      widthDots,
+      heightDots,
+      elementWidth,
+      elementHeight,
+      canvasWidth: canvas.width,
+      canvasHeight: canvas.height,
+      blackPixelCountBeforeThreshold,
+      blackPixelCount,
+      fullyWhite,
+      debug: fullyWhite ? 'Debug: canvas is fully white or receipt element produced no dark pixels.' : '',
+      blackByteCount: countBlackBitmapBytes(bitmap),
+    };
+  } finally {
+    if (clone?.parentNode) clone.parentNode.removeChild(clone);
+  }
 }
 
 function buildBluetoothTestPrintBytes() {
@@ -468,6 +560,7 @@ module.exports = {
   createBluetoothConnectionManager,
   discoverWritableCharacteristic,
   encodeBitmap1Bit,
+  findVisibleReceiptElement,
   getBluetoothChunkSize,
   getBluetoothStatusText,
   getLastPrinterId,

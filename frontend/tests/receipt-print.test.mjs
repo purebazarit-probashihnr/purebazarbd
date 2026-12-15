@@ -51,7 +51,7 @@ test('receipt modal renders one primary Print button and keeps only printer sett
   assert.equal((invoice.match(/label="Print"/g) || []).length, 1);
   assert.doesNotMatch(invoice, />\s*<T>\{"Print Receipt"\}<\/T>\s*</);
   assert.match(bluetoothButton, /<summary[^>]*>Printer settings<\/summary>/);
-  assert.match(invoice, /buildReceiptEscPosBitmap\(receiptDom\)/);
+  assert.match(invoice, /buildReceiptEscPosBitmap\(receiptDom,\s*width\)/);
   assert.match(invoice, /Printer must be in Receipt mode/);
 });
 
