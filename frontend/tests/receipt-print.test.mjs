@@ -38,11 +38,20 @@ test('receipt browser print uses black bold 80 mm and pixelated exact images', (
   assert.match(invoice, /canvas\.width = totalModules \* moduleWidth/);
 });
 
+test('receipt logo uses fetched data URLs and identifies logo load failures', () => {
+  const logoSource = readFileSync(new URL('../src/services/receipt-logo.js', import.meta.url), 'utf8');
+  assert.match(logoSource, /fetchLogoAsDataUrl/);
+  assert.match(logoSource, /Failed to load logo asset/);
+  assert.match(logoSource, /readAsDataURL\(blob\)/);
+  assert.match(invoice, /logoError/);
+  assert.match(invoice, /receipt-logo-error/);
+});
+
 test('receipt modal renders one primary Print button and keeps only printer settings under details', () => {
   assert.equal((invoice.match(/label="Print"/g) || []).length, 1);
   assert.doesNotMatch(invoice, />\s*<T>\{"Print Receipt"\}<\/T>\s*</);
   assert.match(bluetoothButton, /<summary[^>]*>Printer settings<\/summary>/);
-  assert.match(invoice, /buildReceiptEscPos\(receipt, width/);
+  assert.match(invoice, /buildReceiptTsplBitmap\(receiptDom, width\)/);
 });
 
 test('Bluetooth receipt native lines preserve the USB receipt content', () => {

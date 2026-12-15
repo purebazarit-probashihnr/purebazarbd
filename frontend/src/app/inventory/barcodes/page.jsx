@@ -191,6 +191,7 @@ export default function BarcodesPage() {
           <div className="barcode-actions mt-4 flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
             <BluetoothPrintButton
               contentMode="label"
+              label="Print"
               disabled={!generated}
               buildBytes={async () => {
                 if (sizeKey !== '38x25' && sizeKey !== '32x18') {

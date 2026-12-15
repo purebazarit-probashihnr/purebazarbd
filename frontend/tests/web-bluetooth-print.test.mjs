@@ -257,6 +257,15 @@ test('print button shows an explicit connect action and requests Bluetooth direc
   assert.doesNotMatch(source, /Try again|retryBluetooth/);
 });
 
+test('mobile bitmap rendering uses html2canvas without foreignObject or tainted canvases', () => {
+  const source = readFileSync(new URL('../src/services/webBluetoothPrint.js', import.meta.url), 'utf8');
+  assert.match(source, /html2canvas\(element/);
+  assert.match(source, /foreignObjectRendering:\s*false/);
+  assert.match(source, /useCORS:\s*true/);
+  assert.match(source, /allowTaint:\s*false/);
+  assert.doesNotMatch(source, /<foreignObject\b|\bforeignObject\b|data:image\/svg\+xml|URL\.createObjectURL|new Blob\(\[svg\]/);
+});
+
 test('receipt and label screens use the shared visible Bluetooth connection control', () => {
   const receiptSource = readFileSync(new URL('../src/components/pos/invoice-modal.jsx', import.meta.url), 'utf8');
   const labelSource = readFileSync(new URL('../src/app/inventory/barcodes/page.jsx', import.meta.url), 'utf8');

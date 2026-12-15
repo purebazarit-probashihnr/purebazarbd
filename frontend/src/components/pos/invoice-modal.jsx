@@ -17,26 +17,36 @@ const money = (value) => (Math.round((Number(value) + Number.EPSILON) * 100) / 1
 
 function ReceiptLogo() {
   const [logo, setLogo] = useState(null);
+  const [logoError, setLogoError] = useState('');
 
   useEffect(() => {
     let active = true;
     const brandSource = '/brand/receipt-logo.png';
     const fallbackSource = window.PUREBAZAR_RECEIPT_LOGO_PATH;
-    prepareReceiptLogo(brandSource)
-      .then((prepared) => {
-        if (active) setLogo(prepared);
-      })
-      .catch(() => prepareReceiptLogo(fallbackSource)
-        .then((prepared) => {
-          if (active) setLogo(prepared);
-        })
-        .catch(() => {
-          if (active) setLogo(null);
-        }));
+    const sources = [...new Set([brandSource, fallbackSource].filter(Boolean))];
+    (async () => {
+      const failures = [];
+      for (const source of sources) {
+        try {
+          const prepared = await prepareReceiptLogo(source);
+          if (active) {
+            setLogo(prepared);
+            setLogoError('');
+          }
+          return;
+        } catch (error) {
+          failures.push(error.message || `Failed to load logo asset "${source}"`);
+        }
+      }
+      if (active) {
+        setLogo(null);
+        setLogoError(failures.join(' | '));
+      }
+    })();
     return () => { active = false; };
   }, []);
 
-  if (!logo) return null;
+  if (!logo) return logoError ? <small className="receipt-logo-error" role="alert">{logoError}</small> : null;
   return <img className="receipt-logo-img" src={logo.dataUrl} alt="PureBazar" />;
 }
 
@@ -156,6 +166,7 @@ export default function InvoiceModal({ receipt, onClose }) {
         <div className="print-actions flex flex-wrap justify-end gap-2 border-t border-slate-200 px-4 py-3">
           <BluetoothPrintButton
             contentMode="receipt"
+            label="Print"
             buildBytes={async () => {
               const receiptDom = document.querySelector('#pos-print-area .receipt-sheet');
               if (!receiptDom) throw new Error('The printable receipt DOM is not available.');

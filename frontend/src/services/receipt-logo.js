@@ -34,6 +34,23 @@ async function writeCachedLogo(source, value) {
   transaction.objectStore(STORE_NAME).put(value, source);
 }
 
+async function fetchLogoAsDataUrl(source) {
+  let response;
+  try {
+    response = await fetch(source, { mode: 'cors', credentials: 'same-origin' });
+  } catch (error) {
+    throw new Error(`Failed to load logo asset "${source}": ${error.message || 'network or CORS request failed'}`);
+  }
+  if (!response.ok) throw new Error(`Failed to load logo asset "${source}": HTTP ${response.status}`);
+  const blob = await response.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error(`Failed to encode logo asset "${source}" as a data URL.`));
+    reader.readAsDataURL(blob);
+  });
+}
+
 function cropAndThreshold(canvas, width, height, maxWidth) {
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('Canvas 2D context is unavailable.');
@@ -107,11 +124,12 @@ export async function prepareReceiptLogo(source, maxWidth = 320) {
     return result;
   }
 
+  const dataUrl = await fetchLogoAsDataUrl(source);
   const image = new Image();
   await new Promise((resolve, reject) => {
     image.onload = resolve;
-    image.onerror = reject;
-    image.src = source;
+    image.onerror = () => reject(new Error(`Failed to decode logo asset "${source}" as an image.`));
+    image.src = dataUrl;
   });
   const canvas = document.createElement('canvas');
   canvas.width = image.naturalWidth;
