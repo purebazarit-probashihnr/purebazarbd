@@ -127,7 +127,7 @@ test('Bluetooth receipt raster fallback uses 576-dot GS v0 raster bands', () => 
   assert.equal(bands, 1);
 });
 
-test('DOM receipt ESC/POS raster is 576 dots and has 128-row bands with feed and cut', () => {
+test('DOM receipt ESC/POS raster is 576 dots and is one block at 260 rows with feed and cut', () => {
   const { buildEscPosReceiptBands } = bluetoothPrint;
   const width = 576;
   const height = 260;
@@ -142,10 +142,10 @@ test('DOM receipt ESC/POS raster is 576 dots and has 128-row bands with feed and
       bandCount += 1;
       assert.equal(bytes[index + 4] | (bytes[index + 5] << 8), bytesPerRow);
       const bandHeight = bytes[index + 6] | (bytes[index + 7] << 8);
-      assert.ok(bandHeight <= 128);
+      assert.equal(bandHeight, height);
     }
   }
-  assert.equal(bandCount, 3);
+  assert.equal(bandCount, 1);
   assert.deepEqual([...bytes.slice(-7)], [0x1b, 0x64, 0x04, 0x1d, 0x56, 0x42, 0x00]);
 });
 

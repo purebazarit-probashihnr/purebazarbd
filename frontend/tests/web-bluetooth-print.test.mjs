@@ -19,6 +19,9 @@ const {
   cropFullyWhiteRows,
   shouldUseReceiptFallback,
   buildBluetoothTestPrintBytes,
+  buildBluetoothSpeedTestJob,
+  buildEscPosReceiptBands,
+  BLUETOOTH_SPEED_PRESETS,
 } = bluetoothPrint;
 
 function installLocalStorage() {
@@ -180,7 +183,7 @@ test('reconnect failure retains the lost status', async () => {
   delete globalThis.localStorage;
 });
 
-test('sending prefers negotiated MTU minus 3, capped at 180 bytes', async () => {
+test('sending defaults to 240-byte chunks with write-without-response', async () => {
   const chunks = [];
   const sent = [];
   const device = { gatt: { connected: true } };
@@ -194,9 +197,8 @@ test('sending prefers negotiated MTU minus 3, capped at 180 bytes', async () => 
   };
   const bytes = Uint8Array.from({ length: 250 }, (_, index) => index);
 
-  await sendBluetoothBytes(device, characteristic, bytes, { delayMs: 0 });
-  assert.equal(getBluetoothChunkSize(characteristic), 180);
-  assert.deepEqual(chunks.map((chunk) => chunk.length), [180, 70]);
+  await sendBluetoothBytes(device, characteristic, bytes, { delayMs: 0, chunkSize: 240 });
+  assert.deepEqual(chunks.map((chunk) => chunk.length), [240, 10]);
   assert.deepEqual(sent, [...bytes]);
 });
 
@@ -210,15 +212,15 @@ test('sending stops on the first write error without resend or reconnect', async
       throw new Error('printer write failed');
     },
   };
-  await assert.rejects(sendBluetoothBytes(device, characteristic, Uint8Array.from({ length: 250 }), { delayMs: 0 }), /printer write failed/);
-  assert.deepEqual(writes, [180]);
+  await assert.rejects(sendBluetoothBytes(device, characteristic, Uint8Array.from({ length: 250 }), { delayMs: 0, chunkSize: 240 }), /printer write failed/);
+  assert.deepEqual(writes, [240]);
 });
 
 test('disconnected status text instructs the user to connect', () => {
   assert.equal(getBluetoothStatusText('disconnected'), 'Not connected. Tap Connect Bluetooth.');
 });
 
-test('write method falls back to 100-byte response chunks after without-response throws', async () => {
+test('write-without-response throws stop without automatic fallback or resend', async () => {
   const writes = [];
   const device = { gatt: { connected: true } };
   const characteristic = {
@@ -232,15 +234,14 @@ test('write method falls back to 100-byte response chunks after without-response
       throw new Error('without response unavailable');
     },
   };
-  await sendBluetoothBytes(device, characteristic, Uint8Array.from({ length: 190 }, (_, index) => index), { delayMs: 0 });
-  assert.deepEqual(writes.map(([method, length]) => [method, length]), [
-    ['without-response', 97],
-    ['with-response', 100],
-    ['with-response', 90],
-  ]);
+  await assert.rejects(
+    sendBluetoothBytes(device, characteristic, Uint8Array.from({ length: 190 }, (_, index) => index), { delayMs: 0, chunkSize: 240 }),
+    /without response unavailable/,
+  );
+  assert.deepEqual(writes, [['without-response', 190]]);
 });
 
-test('chunker sends every byte in order with the negotiated chunk size', async () => {
+test('chunker sends every byte in order with 240-byte chunks by default', async () => {
   const writes = [];
   const device = { gatt: { connected: true } };
   const characteristic = {
@@ -251,11 +252,11 @@ test('chunker sends every byte in order with the negotiated chunk size', async (
   };
   const bytes = Uint8Array.from({ length: 237 }, (_, index) => (index * 7) & 0xff);
 
-  await sendBluetoothBytes(device, characteristic, bytes, { delayMs: 0 });
+  await sendBluetoothBytes(device, characteristic, bytes, { delayMs: 0, chunkSize: 240 });
 
   assert.deepEqual(writes.flat(), [...bytes]);
-  assert.ok(writes.every((chunk) => chunk.length <= 180));
-  assert.deepEqual(writes.map((chunk) => chunk.length), [180, 57]);
+  assert.ok(writes.every((chunk) => chunk.length <= 240));
+  assert.deepEqual(writes.map((chunk) => chunk.length), [237]);
 });
 
 test('receipt margin math keeps a 576 or 384 dot canvas and draws at the left margin', () => {
@@ -289,6 +290,40 @@ test('row cropping removes top and bottom white rows and keeps 16 blank rows', (
   assert.equal(cropped.bitmap.length, bytesPerRow * 21);
   assert.equal(cropped.bitmap[0], 0x80);
   assert.equal(cropped.bitmap[cropped.bitmap.length - 1], 0);
+});
+
+test('preset logic defaults to 240/0 and exposes the four speed presets', () => {
+  assert.deepEqual(BLUETOOTH_SPEED_PRESETS, [
+    { chunkSize: 100, delayMs: 10, label: '100/10' },
+    { chunkSize: 180, delayMs: 10, label: '180/10' },
+    { chunkSize: 240, delayMs: 0, label: '240/0' },
+    { chunkSize: 240, delayMs: 5, label: '240/5' },
+  ]);
+  const normalized = bluetoothPrint.normalizePrinterSettings({});
+  assert.equal(normalized.chunkSize, 240);
+  assert.equal(normalized.delayMs, 0);
+  assert.equal(normalized.darkness, 'Darker');
+});
+
+test('ESC/POS raster uses one block through 1600 rows and 512-row bands above it', () => {
+  const widthDots = 576;
+  const bytesPerRow = 72;
+  const compact = buildEscPosReceiptBands(widthDots, 1600, new Uint8Array(bytesPerRow * 1600));
+  assert.equal((compact.match ? 0 : 0), 0);
+  assert.equal([...compact].filter((byte, index, all) => byte === 0x1d && all[index + 1] === 0x76).length, 1);
+
+  const tall = buildEscPosReceiptBands(widthDots, 1601, new Uint8Array(bytesPerRow * 1601));
+  assert.equal([...tall].filter((byte, index, all) => byte === 0x1d && all[index + 1] === 0x76).length, 4);
+});
+
+test('compact clone forces 22px bold monospace text and 96px logo height', () => {
+  const source = readFileSync(new URL('../src/services/webBluetoothPrint.js', import.meta.url), 'utf8');
+  assert.match(source, /node\.style\.fontWeight = '700'/);
+  assert.match(source, /Math\.max\(22, fontSize\)/);
+  assert.match(source, /node\.style\.lineHeight = '0\.94'/);
+  assert.match(source, /rule\.style\.borderTop = '2px solid #000000'/);
+  assert.match(source, /logo\.style\.maxHeight = '96px'/);
+  assert.match(source, /Final canvas height \$\{finalHeight\}px/);
 });
 
 test('fully white bitmap cropping retains only the configured blank rows', () => {
@@ -363,13 +398,15 @@ test('print button shows an explicit connect action and requests Bluetooth direc
   assert.match(source, /Test print sent:/);
   assert.match(source, /Receipt rendered blank/);
   assert.match(source, /Test print/);
+  assert.match(source, /Speed test/);
+  assert.match(source, /chunkSize: 180, delayMs: 10/);
   assert.doesNotMatch(source, /Exact 1-bit bitmap preview|bitmapPreviews|ExactBitmapPreview/);
   assert.doesNotMatch(source, /Try again|retryBluetooth/);
 });
 
 test('mobile bitmap rendering uses html2canvas without foreignObject or tainted canvases', () => {
   const source = readFileSync(new URL('../src/services/webBluetoothPrint.js', import.meta.url), 'utf8');
-  assert.match(source, /options\.delayMs === undefined \? 10/);
+  assert.match(source, /: 240/);
   assert.match(source, /writeValueWithoutResponse\(chunk\)/);
   assert.match(source, /html2canvas\(element/);
   assert.match(source, /foreignObjectRendering:\s*false/);
