@@ -971,6 +971,6 @@
 	- Validation: Frontend tests pass (131); frontend production build passes; backend tests pass (54 suites, 437 tests). A 304x200 label remains 7,669 bytes.
 
 - [x] BT-12 XP-T361U label polarity and vertical fit
-	- Files: `frontend/src/services/bluetooth-label-layout.cjs`, `frontend/src/services/bluetooth-label-raster.cjs`, barcode label page, Bluetooth print button, and focused label/Bluetooth tests.
-	- Decisions: Default label raster remains black ink on white; per-device inversion is retained under collapsed Advanced, with X/Y offsets unchanged. The 38x25 layout uses 10/12-dot margins, 18 px shop name, 16/14 px product name, 44-dot bars, and 4-dot block gaps; 32x18 scales font/bar heights while retaining 2-dot barcode modules. Original/current prices share one centered row with a drawn 2-dot strikethrough; the exact 1-bit payload is shown as preview with layout debug details. Receipts and USB printing remain unchanged.
-	- Validation: Frontend tests pass (137/137); frontend production build passes; backend tests pass (54 suites, 437 tests).
+	- Files: `frontend/src/services/bluetooth-label-layout.cjs`, `frontend/src/services/bluetooth-label-raster.cjs`, and focused Bluetooth label tests.
+	- Decisions: TSPL BITMAP uses white=1, black=0, and 1 padding bits with Invert off; Invert on swaps pixel polarity. Keep per-device inversion, X/Y offsets, centered content, preview, and debug line. Add 6-dot name/barcode and 4-dot bar/number gaps; retain the 44-dot 38x25 bars because the price block remains at least 10 dots above the bottom edge. Preserve the strikethrough original-price row. Receipts and USB printing remain unchanged.
+	- Validation: Frontend tests pass (138/138); frontend production build passes; backend tests pass (54 suites, 437 tests).

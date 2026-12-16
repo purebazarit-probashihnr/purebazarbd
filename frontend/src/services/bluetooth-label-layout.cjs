@@ -86,6 +86,8 @@ function drawLabel(context, label, labelType, sizeKey, dimensions) {
   const topMargin = compact ? 6 : 10;
   const bottomMargin = compact ? 8 : 12;
   const gap = 4;
+  const nameBarcodeGap = 6;
+  const barsNumberGap = 4;
   const contentWidth = dimensions.width - 24;
   const name = wrapName(context, label.displayName || label.name, contentWidth, compact ? 12 : 16, compact ? 10 : 14);
   const barcode = getCenteredLabelBarcodeLayout(label.barcode, sizeKey);
@@ -140,7 +142,7 @@ function drawLabel(context, label, labelType, sizeKey, dimensions) {
   }
   const brand = { text: 'PureBazar', fontSize: compact ? 12 : 18, height: compact ? 14 : 18 };
   const contentHeight = brand.height + nameHeight + barcodeHeight + numberHeight + (price?.height || 0)
-    + gap * (price ? 4 : 3);
+    + gap * (price ? 2 : 1) + nameBarcodeGap + barsNumberGap;
   const availableHeight = dimensions.height - topMargin - bottomMargin;
   const includeBrand = !compact || contentHeight <= availableHeight;
   const adjustedContentHeight = contentHeight - (includeBrand ? 0 : brand.height + gap);
@@ -161,7 +163,7 @@ function drawLabel(context, label, labelType, sizeKey, dimensions) {
   name.lines.forEach((line, index) => {
     context.fillText(line, centerX, y + (index * name.lineHeight) + (name.lineHeight / 2));
   });
-  y += nameHeight + gap;
+  y += nameHeight + nameBarcodeGap;
 
   const barcodeY = y;
   let moduleIndex = 0;
@@ -172,13 +174,15 @@ function drawLabel(context, label, labelType, sizeKey, dimensions) {
     if (isBar) context.fillRect(barcode.leftGap + (start * barcode.moduleWidth), barcodeY, (moduleIndex - start + 1) * barcode.moduleWidth, barcodeHeight);
     moduleIndex += 1;
   }
-  y += barcodeHeight + gap;
+  y += barcodeHeight + barsNumberGap;
 
   context.font = `600 ${numberFontSize}px Arial, sans-serif`;
   context.fillText(String(label.barcode), centerX, y + numberHeight / 2);
   y += numberHeight + gap;
 
+  let priceY = null;
   if (price) {
+    priceY = y;
     const priceCenterY = y + price.height / 2;
     if (price.originalText) {
       const rowLeft = centerX - price.width / 2;
@@ -193,7 +197,20 @@ function drawLabel(context, label, labelType, sizeKey, dimensions) {
       context.fillText(price.currentText, centerX, priceCenterY);
     }
   }
-  return { barcode, contentHeight: adjustedContentHeight, topMargin, bottomMargin, gap, includeBrand, barcodeY, barcodeHeight, price };
+  return {
+    barcode,
+    contentHeight: adjustedContentHeight,
+    topMargin,
+    bottomMargin,
+    gap,
+    nameBarcodeGap,
+    barsNumberGap,
+    includeBrand,
+    barcodeY,
+    barcodeHeight,
+    priceY,
+    price,
+  };
 }
 
 module.exports = { drawLabel, getCenteredLabelBarcodeLayout, getLabelDimensions };

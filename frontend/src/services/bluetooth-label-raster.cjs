@@ -23,13 +23,17 @@ function packLabelBitmap(rgba, width, height, invert = false, threshold = 155) {
   if (!rgba || rgba.length < width * height * 4) throw new Error('Bitmap pixel data is incomplete.');
   const bytesPerRow = Math.ceil(width / 8);
   const output = new Uint8Array(bytesPerRow * height);
+  output.fill(invert ? 0x00 : 0xff);
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const pixel = (y * width + x) * 4;
       const luminance = rgba[pixel] * 0.299 + rgba[pixel + 1] * 0.587 + rgba[pixel + 2] * 0.114;
       const isBlack = rgba[pixel + 3] > 0 && luminance < threshold;
-      const isSet = invert ? !isBlack : isBlack;
-      if (isSet) output[y * bytesPerRow + Math.floor(x / 8)] |= 0x80 >> (x % 8);
+      const isSet = invert ? isBlack : !isBlack;
+      const byteIndex = y * bytesPerRow + Math.floor(x / 8);
+      const mask = 0x80 >> (x % 8);
+      if (isSet) output[byteIndex] |= mask;
+      else output[byteIndex] &= ~mask;
     }
   }
   return output;

@@ -352,20 +352,20 @@ test('label settings default off and persist inversion and even dot offsets per 
   assert.ok(storage.has('purebazar.bluetooth.printerSettings.label-printer-a'));
 });
 
-test('label bitmap packs black as one, white and row padding as zero, and inversion swaps pixels', () => {
+test('label bitmap packs white as one, black as zero, and inversion swaps pixels', () => {
   const rgba = new Uint8ClampedArray(8 * 4);
   for (let x = 0; x < 8; x += 1) {
     rgba.set([255, 255, 255, 255], x * 4);
   }
   rgba.set([0, 0, 0, 255], 16);
   const packed = packLabelBitmap(rgba, 8, 1);
-  assert.equal(packed[0], 0x08);
+  assert.equal(packed[0], 0xf7);
   const inverted = packLabelBitmap(rgba, 8, 1, true);
-  assert.equal(inverted[0], 0xf7);
+  assert.equal(inverted[0], 0x08);
 
   const padded = packLabelBitmap(rgba.slice(0, 5 * 4), 5, 1);
-  assert.equal(padded[0], 0x08);
-  assert.equal(padded[0] & 0x07, 0);
+  assert.equal(padded[0], 0xf7);
+  assert.equal(padded[0] & 0x07, 0x07);
 });
 
 test('Bluetooth label barcode has equal quiet gaps of at least 20 dots for both sizes', () => {
