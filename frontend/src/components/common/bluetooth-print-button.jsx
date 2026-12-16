@@ -8,6 +8,7 @@ import {
   getPrinterSettings,
   OPTIONAL_SERVICES,
   sendBluetoothBytes,
+  sendBluetoothLabelJobs,
   buildBluetoothTestPrintBytes,
   buildBluetoothSpeedTestJob,
   BLUETOOTH_SPEED_PRESETS,
@@ -142,6 +143,10 @@ export default function BluetoothPrintButton({
       const bytes = result instanceof Uint8Array ? result : result?.bytes;
       if (!(bytes instanceof Uint8Array)) throw new Error('Bluetooth printer output must be a Uint8Array.');
       if (!bytes || bytes.length === 0) throw new Error('There is no printer output to send.');
+      const labelJobs = contentMode === 'label' ? result?.jobs : null;
+      if (contentMode === 'label' && (!Array.isArray(labelJobs) || labelJobs.length === 0)) {
+        throw new Error('Bluetooth label output is missing individual print jobs.');
+      }
       if (result && typeof result === 'object') {
         const labelMode = contentMode === 'label';
         if (Number(result.blackPixelCount) === 0) {
@@ -204,15 +209,27 @@ export default function BluetoothPrintButton({
           ].join(' · '));
       }
       console.log(`[Bluetooth ${contentMode === 'label' ? 'label TSPL' : 'receipt'}] totalBytes=${bytes.length}`);
-      const sendResult = await sendBluetoothBytes(connection.device, connection.characteristic, bytes, {
-        delayMs: printerSettings.delayMs,
-        chunkSize: printerSettings.chunkSize,
-        onProgress: ({ sent, total }) => {
-          const percent = total > 0 ? Math.floor((sent / total) * 100) : 100;
-          setNotice(`Sending ${percent}% (${sent} / ${total} bytes)`);
-        },
-      });
+      const sendResult = contentMode === 'label'
+        ? await sendBluetoothLabelJobs(connection.device, connection.characteristic, labelJobs, {
+          delayMs: printerSettings.delayMs,
+          chunkSize: printerSettings.chunkSize,
+          labelDelayMs: printerSettings.labelDelayMs,
+          onProgress: ({ current, total }) => setNotice(`Printing ${current}/${total}...`),
+        })
+        : await sendBluetoothBytes(connection.device, connection.characteristic, bytes, {
+          delayMs: printerSettings.delayMs,
+          chunkSize: printerSettings.chunkSize,
+          onProgress: ({ sent, total }) => {
+            const percent = total > 0 ? Math.floor((sent / total) * 100) : 100;
+            setNotice(`Sending ${percent}% (${sent} / ${total} bytes)`);
+          },
+        });
       const elapsedSeconds = (sendResult.elapsedMs / 1000).toFixed(2);
+      if (contentMode === 'label') {
+        setNotice(`Sent ${sendResult.sent}/${sendResult.total} labels · ${elapsedSeconds}s`);
+        fallbackRetryRef.current = false;
+        return;
+      }
       const bytesPerSecond = sendResult.elapsedMs > 0
         ? Math.round(sendResult.total * 1000 / sendResult.elapsedMs)
         : sendResult.total;

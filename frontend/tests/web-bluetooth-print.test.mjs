@@ -13,6 +13,7 @@ const {
   OPTIONAL_SERVICES,
   sendBluetoothBytes,
   getBluetoothChunkSize,
+  sendBluetoothLabelJobs,
   countBlackBitmapBytes,
   countBlackPixels,
   countBlackBitmapPixels,
@@ -219,7 +220,7 @@ test('sending defaults to 240-byte chunks with write-without-response', async ()
   assert.deepEqual(sent, [...bytes]);
 });
 
-test('sending stops on the first write error without resend or reconnect', async () => {
+test('sending retries a failed chunk up to three times, then stops without reconnect', async () => {
   const writes = [];
   const device = { gatt: { connected: true, connect: async () => { throw new Error('must not reconnect'); } } };
   const characteristic = {
@@ -229,8 +230,29 @@ test('sending stops on the first write error without resend or reconnect', async
       throw new Error('printer write failed');
     },
   };
-  await assert.rejects(sendBluetoothBytes(device, characteristic, Uint8Array.from({ length: 250 }), { delayMs: 0, chunkSize: 240 }), /printer write failed/);
-  assert.deepEqual(writes, [240]);
+  await assert.rejects(
+    sendBluetoothBytes(device, characteristic, Uint8Array.from({ length: 250 }), { delayMs: 0, chunkSize: 240 }),
+    /chunk at byte 0 after 4 attempts: printer write failed/,
+  );
+  assert.deepEqual(writes, [240, 240, 240, 240]);
+});
+
+test('sending resumes with the same chunk after a transient write failure', async () => {
+  const writes = [];
+  const device = { gatt: { connected: true } };
+  const characteristic = {
+    properties: { write: true },
+    async writeValueWithResponse(chunk) {
+      writes.push([...chunk]);
+      if (writes.length === 1) throw new Error('temporary write failure');
+    },
+  };
+  const bytes = Uint8Array.from([1, 2, 3]);
+
+  const result = await sendBluetoothBytes(device, characteristic, bytes, { delayMs: 0, chunkSize: 240 });
+
+  assert.deepEqual(writes, [[1, 2, 3], [1, 2, 3]]);
+  assert.equal(result.sent, bytes.length);
 });
 
 test('disconnected status text instructs the user to connect', () => {
@@ -253,9 +275,65 @@ test('write-without-response throws stop without automatic fallback or resend', 
   };
   await assert.rejects(
     sendBluetoothBytes(device, characteristic, Uint8Array.from({ length: 190 }, (_, index) => index), { delayMs: 0, chunkSize: 240 }),
-    /without response unavailable/,
+    /chunk at byte 0 after 4 attempts: without response unavailable/,
   );
-  assert.deepEqual(writes, [['without-response', 190]]);
+  assert.deepEqual(writes, Array(4).fill(['without-response', 190]));
+});
+
+test('five label jobs are written sequentially with mocked 700ms delays and per-label progress', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const writes = [];
+  const progress = [];
+  const device = { gatt: { connected: true } };
+  const characteristic = {
+    properties: { write: true },
+    async writeValueWithResponse(chunk) {
+      writes.push([...chunk]);
+    },
+  };
+  const jobs = Array.from({ length: 5 }, (_, index) => Uint8Array.of(index + 1));
+  const sending = sendBluetoothLabelJobs(device, characteristic, jobs, {
+    labelDelayMs: 700,
+    delayMs: 0,
+    onProgress: ({ current, total }) => progress.push(`${current}/${total}`),
+  });
+
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(writes, [[1]]);
+  for (let index = 1; index < jobs.length; index += 1) {
+    t.mock.timers.tick(700);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(writes.length, index + 1);
+  }
+  const result = await sending;
+
+  assert.deepEqual(progress, ['1/5', '2/5', '3/5', '4/5', '5/5']);
+  assert.equal(result.sent, 5);
+  assert.equal(result.total, 5);
+});
+
+test('label job errors report the number of labels sent before stopping', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const writes = [];
+  const device = { gatt: { connected: true } };
+  const characteristic = {
+    properties: { write: true },
+    async writeValueWithResponse(chunk) {
+      writes.push(chunk[0]);
+      if (chunk[0] === 2) throw new Error('printer unavailable');
+    },
+  };
+  const sending = sendBluetoothLabelJobs(device, characteristic, [Uint8Array.of(1), Uint8Array.of(2)], {
+    labelDelayMs: 300,
+    delayMs: 0,
+  });
+  const failed = assert.rejects(sending, /Printing stopped after 1\/2 labels were sent: Bluetooth write failed/);
+
+  await new Promise((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(300);
+  await new Promise((resolve) => setImmediate(resolve));
+  await failed;
+  assert.deepEqual(writes, [1, 2, 2, 2, 2]);
 });
 
 test('chunker sends every byte in order with 240-byte chunks by default', async () => {
@@ -319,7 +397,19 @@ test('preset logic defaults to 240/0 and exposes the four speed presets', () => 
   const normalized = bluetoothPrint.normalizePrinterSettings({});
   assert.equal(normalized.chunkSize, 240);
   assert.equal(normalized.delayMs, 0);
+  assert.equal(normalized.labelDelayMs, 700);
+  assert.equal(bluetoothPrint.normalizePrinterSettings({ labelDelayMs: 100 }).labelDelayMs, 300);
   assert.equal(normalized.darkness, 'Darker');
+});
+
+test('label delay setting is saved per printer and normalized to at least 300ms', () => {
+  installLocalStorage();
+  bluetoothPrint.savePrinterSettings({ labelDelayMs: 450 }, 'label-printer-a');
+  bluetoothPrint.savePrinterSettings({ labelDelayMs: 200 }, 'label-printer-b');
+
+  assert.equal(bluetoothPrint.getPrinterSettings('label-printer-a').labelDelayMs, 450);
+  assert.equal(bluetoothPrint.getPrinterSettings('label-printer-b').labelDelayMs, 300);
+  assert.equal(bluetoothPrint.getPrinterSettings('label-printer-c').labelDelayMs, 700);
 });
 
 test('barcode setting defaults on, is persisted per device, and supports off', () => {
@@ -418,12 +508,20 @@ test('Bluetooth label renderer fits a two-line name and sends centered label met
   assert.ok(contexts.filter(({ text }) => text.includes('Organic') || text.includes('Ingredients')).length <= 2);
   assert.ok(contexts.some(({ text }) => text === 'PB123456'));
   assert.ok(contexts.some(({ text }) => text === 'BDT 12.50'));
+  const batch = buildBluetoothLabelBytes(Array(5).fill({
+    displayName: 'Sample',
+    barcode: 'PB123456',
+    price: '12.50',
+  }), 'price', '38x25', createCanvas);
+  assert.equal(batch.jobs.length, 5);
+  assert.ok(batch.jobs.every((job) => /SIZE 38 mm,25 mm\r\nGAP 2 mm,0 mm\r\nCLS\r\nBITMAP/.test(new TextDecoder().decode(job))));
+  assert.ok(batch.jobs.every((job) => new TextDecoder().decode(job).endsWith('\r\nPRINT 1,1\r\n')));
   const standardSize = buildBluetoothLabelBytes([{
     displayName: 'Sample',
     barcode: 'PB123456',
     price: '12.50',
   }], 'price', '38x25', createCanvas);
-  assert.equal(standardSize.bytes.length, 7669);
+  assert.equal(standardSize.bytes.length, 7671);
 });
 
 test('Code 128 barcode uses 2px modules until its width requires 1px', () => {
@@ -590,6 +688,8 @@ test('receipt and label screens use the shared visible Bluetooth connection cont
   assert.doesNotMatch(labelSource, /Invert label|invertLabel/);
   assert.match(labelSource, /Label X offset \(dots\)/);
   assert.match(labelSource, /Label Y offset \(dots\)/);
+  assert.match(labelSource, /Delay between labels \(ms\)/);
+  assert.match(labelSource, /min="300"/);
   assert.match(labelSource, /min="-40"\s+max="40"\s+step="2"/);
   assert.match(labelSource, /labelSizeMm:/);
   assert.match(labelSource, /previewCanvas\.toDataURL\('image\/png'\)/);

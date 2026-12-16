@@ -73,15 +73,7 @@ function buildBluetoothLabelBytes(labels, labelType, sizeKey, createCanvas, opti
   const jobs = [];
   let blackPixelCount = 0;
   let firstLayout = null;
-  const groupedLabels = [];
   labels.forEach((label) => {
-    const key = JSON.stringify([label.displayName || label.name, label.barcode, label.price, label.originalPrice]);
-    const last = groupedLabels[groupedLabels.length - 1];
-    if (last?.key === key) last.copies += 1;
-    else groupedLabels.push({ key, label, copies: 1 });
-  });
-
-  groupedLabels.forEach(({ label, copies }) => {
     const canvas = createCanvas(dimensions.width, dimensions.height);
     canvas.width = dimensions.width;
     canvas.height = dimensions.height;
@@ -96,7 +88,7 @@ function buildBluetoothLabelBytes(labels, labelType, sizeKey, createCanvas, opti
       if (image.data[offset + 3] > 0 && luminance < 155) labelBlackPixelCount += 1;
     }
     if (labelBlackPixelCount === 0) throw new Error('The label bitmap has no black pixels. Nothing was sent.');
-    blackPixelCount += labelBlackPixelCount * copies;
+    blackPixelCount += labelBlackPixelCount;
     const bitmap = packLabelBitmap(image.data, dimensions.width, dimensions.height);
     if (bitmap.length !== bytesPerRow * dimensions.height) {
       throw new Error(`Invalid label bitmap length: expected ${bytesPerRow * dimensions.height}, received ${bitmap.length}.`);
@@ -107,11 +99,12 @@ function buildBluetoothLabelBytes(labels, labelType, sizeKey, createCanvas, opti
     const prefix = header.encode(
       `SIZE ${dimensions.widthMm} mm,${dimensions.heightMm} mm\r\nGAP 2 mm,0 mm\r\nCLS\r\nBITMAP ${xOffset},${yOffset},${bytesPerRow},${dimensions.height},0,`,
     );
-    jobs.push(concat([prefix, bitmap, header.encode(`\r\nPRINT 1,${copies}`)]));
+    jobs.push(concat([prefix, bitmap, header.encode('\r\nPRINT 1,1\r\n')]));
   });
 
   return {
-    bytes: concat(jobs.flatMap((job, index) => (index ? [header.encode('\r\n'), job] : [job]))),
+    bytes: concat(jobs),
+    jobs,
     width: dimensions.width,
     height: dimensions.height,
     widthMm: dimensions.widthMm,

@@ -983,3 +983,7 @@
 	- Files: Bluetooth label preview rendering, label raster/layout services, and focused label tests.
 	- Decisions: Render the packed TSPL bitmap into a separate preview buffer with white paper and black ink; leave transmitted bitmap bytes/polarity unchanged. Optional original prices use bold 18-dot text and a 2-dot strike, remain centered on the current-price row, and have at least 6 dots after the barcode number and 10 dots of bottom clearance. Barcode height, labels without original price, receipt printing, and USB printing are unchanged.
 	- Validation: Frontend tests pass (138/138); frontend production build passes; backend tests pass (54 suites, 437 tests). Packed white/black pixel tests assert 0xFF/0x00.
+- [x] BT-15 Sequential Bluetooth label jobs
+	- Files: Bluetooth label raster jobs, Web Bluetooth transport, shared print button, Barcode & Labels printer settings, and focused Bluetooth tests.
+	- Decisions: Send each expanded label/copy as its own TSPL job, wait the persisted 700 ms default (minimum 300 ms) between jobs, retry failed BLE chunks up to three times, and report per-label progress plus sent counts on failure. Label artwork, receipt, USB, and polarity behavior are unchanged.
+	- Validation: Frontend tests pass (142/142); backend tests pass (54 suites, 437 tests); frontend production build passes. Mock-timer tests verify five independent jobs, awaited delays, 1/5–5/5 progress, transient retry, and partial failure counts.

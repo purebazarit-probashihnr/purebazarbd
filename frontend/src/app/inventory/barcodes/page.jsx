@@ -28,6 +28,7 @@ export default function BarcodesPage() {
   const [labelPrinterSettings, setLabelPrinterSettings] = useState({
     labelXOffsetDots: 0,
     labelYOffsetDots: 0,
+    labelDelayMs: 700,
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -237,6 +238,17 @@ export default function BarcodesPage() {
                       step="2"
                       value={labelPrinterSettings.labelYOffsetDots}
                       onChange={(event) => updateLabelPrinterSetting({ labelYOffsetDots: event.target.value })}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-sm text-slate-700">
+                    Delay between labels (ms)
+                    <input
+                      className="rounded border border-slate-300 px-2 py-1"
+                      type="number"
+                      min="300"
+                      step="1"
+                      value={labelPrinterSettings.labelDelayMs}
+                      onChange={(event) => updateLabelPrinterSetting({ labelDelayMs: event.target.value })}
                     />
                   </label>
                 </>

@@ -181,12 +181,17 @@ function clampLabelOffset(value) {
 function normalizePrinterSettings(value = {}) {
   const chunkSize = [100, 180, 240].includes(Number(value.chunkSize)) ? Number(value.chunkSize) : 240;
   const delayMs = [0, 5, 10, 20].includes(Number(value.delayMs)) ? Number(value.delayMs) : 0;
+  const configuredLabelDelay = Number(value.labelDelayMs);
+  const labelDelayMs = Number.isFinite(configuredLabelDelay)
+    ? Math.max(300, Math.round(configuredLabelDelay))
+    : 700;
   const darkness = value.darkness === 'Normal' ? 'Normal' : 'Darker';
   return {
     leftMargin: clampMargin(value.leftMargin),
     rightMargin: clampMargin(value.rightMargin),
     chunkSize,
     delayMs,
+    labelDelayMs,
     darkness,
     printBarcode: value.printBarcode !== false,
     labelXOffsetDots: clampLabelOffset(value.labelXOffsetDots),
@@ -277,16 +282,27 @@ async function sendBluetoothBytes(device, characteristic, bytes, options = {}) {
   while (offset < data.length) {
     if (!device.gatt.connected) throw new Error('The Bluetooth printer disconnected.');
     const chunk = data.slice(offset, offset + chunkSize);
-    try {
-      if (useWithoutResponse) {
-        await characteristic.writeValueWithoutResponse(chunk);
-      } else if (typeof characteristic.writeValueWithResponse === 'function') {
-        await characteristic.writeValueWithResponse(chunk);
-      } else {
-        await writeChunk(characteristic, chunk);
+    let lastError;
+    let writeSucceeded = false;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      try {
+        if (useWithoutResponse) {
+          await characteristic.writeValueWithoutResponse(chunk);
+        } else if (typeof characteristic.writeValueWithResponse === 'function') {
+          await characteristic.writeValueWithResponse(chunk);
+        } else {
+          await writeChunk(characteristic, chunk);
+        }
+        lastError = null;
+        writeSucceeded = true;
+        break;
+      } catch (error) {
+        lastError = error;
       }
-    } catch (error) {
-      throw error;
+    }
+    if (!writeSucceeded) {
+      const errorMessage = lastError?.message || String(lastError);
+      throw new Error(`Bluetooth write failed for chunk at byte ${offset} after 4 attempts: ${errorMessage}`);
     }
     offset += chunk.length;
     onProgress({ sent: offset, total: data.length, elapsedMs: Date.now() - startedAt });
@@ -294,6 +310,38 @@ async function sendBluetoothBytes(device, characteristic, bytes, options = {}) {
   }
   console.log(`[Bluetooth send complete] time=${new Date().toISOString()} bytes=${offset} device=${deviceLabel}`);
   return { sent: offset, total: data.length, elapsedMs: Date.now() - startedAt };
+}
+
+async function sendBluetoothLabelJobs(device, characteristic, jobs, options = {}) {
+  if (!Array.isArray(jobs) || jobs.length === 0 || jobs.some((job) => !(job instanceof Uint8Array) || job.length === 0)) {
+    throw new Error('Bluetooth label output must contain non-empty jobs.');
+  }
+  const configuredLabelDelay = Number(options.labelDelayMs);
+  const labelDelayMs = Number.isFinite(configuredLabelDelay)
+    ? Math.max(300, Math.round(configuredLabelDelay))
+    : 700;
+  const onProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
+  const sendOptions = { ...options };
+  delete sendOptions.onProgress;
+  const startedAt = Date.now();
+  const totalBytes = jobs.reduce((sum, job) => sum + job.length, 0);
+
+  for (let index = 0; index < jobs.length; index += 1) {
+    onProgress({ current: index + 1, total: jobs.length, sent: index });
+    try {
+      await sendBluetoothBytes(device, characteristic, jobs[index], sendOptions);
+    } catch (error) {
+      throw new Error(`Printing stopped after ${index}/${jobs.length} labels were sent: ${error.message}`);
+    }
+    if (index < jobs.length - 1) await wait(labelDelayMs);
+  }
+
+  return {
+    sent: jobs.length,
+    total: jobs.length,
+    totalBytes,
+    elapsedMs: Date.now() - startedAt,
+  };
 }
 
 function encodeBitmap1Bit(rgba, width, height, threshold = 160) {
@@ -816,5 +864,6 @@ module.exports = {
   normalizePrinterSettings,
   rememberPrinter,
   sendBluetoothBytes,
+  sendBluetoothLabelJobs,
   savePrinterSettings,
 };
