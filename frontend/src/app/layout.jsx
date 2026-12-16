@@ -12,9 +12,13 @@ export const metadata = {
   title: 'PureBazar',
   description: 'Offline inventory and POS',
   icons: {
-    icon: { url: '/logo.jpeg?v=2', type: 'image/jpeg' },
-    shortcut: { url: '/logo.jpeg?v=2', type: 'image/jpeg' },
-    apple: { url: '/logo.jpeg?v=2', type: 'image/jpeg' },
+    icon: [
+      { url: '/favicon-32.png?v=4', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon-48.png?v=4', sizes: '48x48', type: 'image/png' },
+      { url: '/favicon.ico?v=4', sizes: '16x16 32x32 48x48', type: 'image/x-icon' },
+    ],
+    shortcut: '/favicon.ico?v=4',
+    apple: { url: '/apple-touch-icon.png?v=4', sizes: '180x180', type: 'image/png' },
   },
 };
 

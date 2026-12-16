@@ -992,3 +992,7 @@
 	- Files: Main and receipt logo assets/paths, login/sidebar/challan images, root metadata icons, service-worker precache/version, and receipt asset test.
 	- Decisions: Use the cache-busted `logo.jpeg` for site branding and browser icons, and the same-origin cache-busted `brand/receipt-logo.png` for USB and Bluetooth receipts. Keep receipt rendering/printing behavior unchanged and replace the old POS cache when the worker activates.
 	- Validation: Frontend tests pass (142/142); all backend Jest tests pass (54 suites, 437 tests); frontend production build passes. No migration was run.
+- [x] BT-17 Dedicated browser favicon
+	- Files: Emblem-only favicon generator and PNG/ICO assets, root metadata icons, service-worker cache version, and favicon asset test.
+	- Decisions: Crop only the first connected logo artwork region and fit it inside a transparent square with 5% margins; keep main and receipt logo usage unchanged. No PWA manifest exists.
+	- Validation: Frontend asset tests, full backend Jest suite, and frontend production build pass; generated image bounds and file sizes inspected.

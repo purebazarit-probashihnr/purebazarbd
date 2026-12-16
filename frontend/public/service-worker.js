@@ -1,7 +1,7 @@
 importScripts('/receipt-logo-path.js');
 importScripts('/offline-navigation.js');
 
-const CACHE_NAME = 'purebazar-pos-v3';
+const CACHE_NAME = 'purebazar-pos-v4';
 const POS_URL = '/orders/pos';
 const PROFILE_CACHE = 'purebazar-offline-profile-v1';
 const PROFILE_KEY = '/__purebazar_offline_profile__';
