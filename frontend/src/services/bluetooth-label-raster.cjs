@@ -33,6 +33,7 @@ function packLabelBitmap(rgba, width, height, threshold = 155) {
       if (isBlack) output[byteIndex] |= mask;
     }
   }
+  for (let index = 0; index < output.length; index += 1) output[index] ^= 0xff;
   return output;
 }
 

@@ -977,5 +977,5 @@
 
 - [x] BT-13 Lock XP-T361U label polarity
 	- Files: Bluetooth label settings and raster encoder, Barcode & Labels UI, and focused Bluetooth label tests.
-	- Decisions: Permanently use the former Invert-on bitmap bytes (black=1, white=0, zero padding bits); ignore legacy saved inversion values and no longer include them when saving printer settings. Retain centered layout, offsets, preview/debug line, 44-dot bars, 6-dot name/barcode gap, 4-dot bars/number gap, minimum 10-dot bottom price clearance, and the original-price strikethrough. Receipt and USB printing remain unchanged.
-	- Validation: Frontend tests pass (137/137); frontend production build passes; backend tests pass (54 suites, 437 tests).
+	- Decisions: Use TSPL BITMAP white=1, black=0, and 1 padding bits, with final packed bytes polarity-inverted once; ignore legacy saved inversion values and do not expose an inversion setting. Retain centered layout, offsets, preview/debug line, 44-dot bars, 6-dot name/barcode gap, 4-dot bars/number gap, minimum 10-dot bottom price clearance, and the original-price strikethrough. Receipt and USB printing remain unchanged.
+	- Validation: Frontend tests pass (137/137); frontend production build passes; backend tests pass (54 suites, 437 tests). Exact encoder assertions cover 0xFF white rows, 0x00 black rows, and 1 padding bits.

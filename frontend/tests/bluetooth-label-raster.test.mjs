@@ -57,16 +57,25 @@ function renderBluetoothTestLabel(label, labelType, sizeKey, options = {}) {
 test('Bluetooth label polarity matches the XP-T361U black-ink-on-white output', () => {
   const rendered = renderBluetoothTestLabel({ name: 'Sample product', barcode: 'PB123456' }, 'barcode', '38x25');
 
-  assert.equal(rendered.bitmap[0] & 0x80, 0);
+  assert.notEqual(rendered.bitmap[0] & 0x80, 0);
   assert.ok(rendered.bitmap.some((byte) => byte !== 0));
   assert.equal(rendered.pixels[0], 255);
   assert.ok(rendered.rectangles.some(({ color, height }) => color === '#000' && height === 44));
   const shopName = rendered.texts.find(({ text }) => text === 'PureBazar');
   const shopPixel = Math.floor(shopName.y) * (rendered.width / 8) + Math.floor(shopName.x / 8);
-  assert.notEqual(rendered.bitmap[shopPixel] & (0x80 >> (Math.floor(shopName.x) % 8)), 0);
+  assert.equal(rendered.bitmap[shopPixel] & (0x80 >> (Math.floor(shopName.x) % 8)), 0);
 });
 
-test('TSPL BITMAP bytes preserve XP-T361U polarity and zero row-padding bits', () => {
+test('TSPL BITMAP bytes use white=1, black=0, and set row-padding bits', () => {
+  const white8 = new Uint8ClampedArray(8 * 4);
+  const black8 = new Uint8ClampedArray(8 * 4);
+  for (let pixel = 0; pixel < 8; pixel += 1) {
+    white8.set([255, 255, 255, 255], pixel * 4);
+    black8.set([0, 0, 0, 255], pixel * 4);
+  }
+  assert.deepEqual([...packLabelBitmap(white8, 8, 1)], [0xff]);
+  assert.deepEqual([...packLabelBitmap(black8, 8, 1)], [0x00]);
+
   const white = new Uint8ClampedArray(5 * 2 * 4);
   const black = new Uint8ClampedArray(5 * 2 * 4);
   for (let pixel = 0; pixel < 5 * 2; pixel += 1) {
@@ -74,8 +83,8 @@ test('TSPL BITMAP bytes preserve XP-T361U polarity and zero row-padding bits', (
     black.set([0, 0, 0, 255], pixel * 4);
   }
 
-  assert.deepEqual([...packLabelBitmap(white, 5, 2)], [0x00, 0x00]);
-  assert.deepEqual([...packLabelBitmap(black, 5, 2)], [0xf8, 0xf8]);
+  assert.deepEqual([...packLabelBitmap(white, 5, 2)], [0xff, 0xff]);
+  assert.deepEqual([...packLabelBitmap(black, 5, 2)], [0x07, 0x07]);
 });
 
 test('Bluetooth label blocks fit within both sizes and preserve the barcode layout', () => {
