@@ -11,7 +11,7 @@ import { T } from '@/i18n/language-provider';
 import useToastMessages from '@/hooks/use-toast-messages';
 import CameraBarcodeScanner from '@/components/common/camera-barcode-scanner';
 import BluetoothPrintButton from '@/components/common/bluetooth-print-button';
-import { buildBluetoothLabelBytes, getPrinterSettings, savePrinterSettings } from '@/services/webBluetoothPrint';
+import { buildBluetoothLabelBytes, createLabelPreviewRgba, getPrinterSettings, savePrinterSettings } from '@/services/webBluetoothPrint';
 import '../barcode-print.css';
 
 export default function BarcodesPage() {
@@ -265,17 +265,7 @@ export default function BarcodesPage() {
                     const context = previewCanvas.getContext('2d');
                     if (!context) throw new Error('Label preview canvas context is unavailable.');
                     const image = context.createImageData(width, height);
-                    for (let y = 0; y < height; y += 1) {
-                      for (let x = 0; x < width; x += 1) {
-                        const pixel = (y * width + x) * 4;
-                        const isBlack = bitmap[y * Math.ceil(width / 8) + Math.floor(x / 8)] & (0x80 >> (x % 8));
-                        const color = isBlack ? 0 : 255;
-                        image.data[pixel] = color;
-                        image.data[pixel + 1] = color;
-                        image.data[pixel + 2] = color;
-                        image.data[pixel + 3] = 255;
-                      }
-                    }
+                    image.data.set(createLabelPreviewRgba(bitmap, width, height));
                     context.putImageData(image, 0, 0);
                     previewUrl = previewCanvas.toDataURL('image/png');
                   },

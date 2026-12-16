@@ -1,5 +1,10 @@
 const { buildBluetoothReceiptLayout } = require('./bluetooth-receipt-layout.cjs');
-const { buildBluetoothLabelBytes, getCenteredLabelBarcodeLayout, packLabelBitmap } = require('./bluetooth-label-raster.cjs');
+const {
+  buildBluetoothLabelBytes,
+  createLabelPreviewRgba,
+  getCenteredLabelBarcodeLayout,
+  packLabelBitmap,
+} = require('./bluetooth-label-raster.cjs');
 
 const OPTIONAL_SERVICES = [
   '000018f0-0000-1000-8000-00805f9b34fb',
@@ -783,6 +788,7 @@ function buildBluetoothSpeedTestJob(receiptBytes, presetLabel) {
 module.exports = {
   OPTIONAL_SERVICES,
   buildBluetoothLabelBytes,
+  createLabelPreviewRgba,
   getCenteredLabelBarcodeLayout,
   packLabelBitmap,
   calculateReceiptCanvasLayout,

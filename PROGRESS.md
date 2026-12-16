@@ -979,3 +979,7 @@
 	- Files: Bluetooth label settings and raster encoder, Barcode & Labels UI, and focused Bluetooth label tests.
 	- Decisions: Use TSPL BITMAP white=1, black=0, and 1 padding bits, with final packed bytes polarity-inverted once; ignore legacy saved inversion values and do not expose an inversion setting. Retain centered layout, offsets, preview/debug line, 44-dot bars, 6-dot name/barcode gap, 4-dot bars/number gap, minimum 10-dot bottom price clearance, and the original-price strikethrough. Receipt and USB printing remain unchanged.
 	- Validation: Frontend tests pass (137/137); frontend production build passes; backend tests pass (54 suites, 437 tests). Exact encoder assertions cover 0xFF white rows, 0x00 black rows, and 1 padding bits.
+- [x] BT-14 Bluetooth label preview and price row
+	- Files: Bluetooth label preview rendering, label raster/layout services, and focused label tests.
+	- Decisions: Render the packed TSPL bitmap into a separate preview buffer with white paper and black ink; leave transmitted bitmap bytes/polarity unchanged. Optional original prices use bold 18-dot text and a 2-dot strike, remain centered on the current-price row, and have at least 6 dots after the barcode number and 10 dots of bottom clearance. Barcode height, labels without original price, receipt printing, and USB printing are unchanged.
+	- Validation: Frontend tests pass (138/138); frontend production build passes; backend tests pass (54 suites, 437 tests). Packed white/black pixel tests assert 0xFF/0x00.

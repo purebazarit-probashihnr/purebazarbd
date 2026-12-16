@@ -37,6 +37,23 @@ function packLabelBitmap(rgba, width, height, threshold = 155) {
   return output;
 }
 
+function createLabelPreviewRgba(bitmap, width, height) {
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  const bytesPerRow = Math.ceil(width / 8);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const pixel = (y * width + x) * 4;
+      const isWhite = bitmap[y * bytesPerRow + Math.floor(x / 8)] & (0x80 >> (x % 8));
+      const color = isWhite ? 255 : 0;
+      rgba[pixel] = color;
+      rgba[pixel + 1] = color;
+      rgba[pixel + 2] = color;
+      rgba[pixel + 3] = 255;
+    }
+  }
+  return rgba;
+}
+
 function normalizeOffset(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return 0;
@@ -109,6 +126,7 @@ function buildBluetoothLabelBytes(labels, labelType, sizeKey, createCanvas, opti
 
 module.exports = {
   buildBluetoothLabelBytes,
+  createLabelPreviewRgba,
   getCenteredLabelBarcodeLayout,
   packLabelBitmap,
 };

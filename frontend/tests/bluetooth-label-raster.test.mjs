@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const {
   buildBluetoothLabelBytes,
+  createLabelPreviewRgba,
   getCenteredLabelBarcodeLayout,
   packLabelBitmap,
 } = require('../src/services/bluetooth-label-raster.cjs');
@@ -87,6 +88,22 @@ test('TSPL BITMAP bytes use white=1, black=0, and set row-padding bits', () => {
   assert.deepEqual([...packLabelBitmap(black, 5, 2)], [0x07, 0x07]);
 });
 
+test('label preview displays TSPL white bits as white and black bits as black without changing packed bytes', () => {
+  const white = new Uint8ClampedArray(8 * 4);
+  const black = new Uint8ClampedArray(8 * 4);
+  for (let pixel = 0; pixel < 8; pixel += 1) {
+    white.set([255, 255, 255, 255], pixel * 4);
+    black.set([0, 0, 0, 255], pixel * 4);
+  }
+  const whiteBitmap = packLabelBitmap(white, 8, 1);
+  const blackBitmap = packLabelBitmap(black, 8, 1);
+
+  assert.deepEqual([...whiteBitmap], [0xff]);
+  assert.deepEqual([...blackBitmap], [0x00]);
+  assert.deepEqual([...createLabelPreviewRgba(whiteBitmap, 8, 1)], [...white]);
+  assert.deepEqual([...createLabelPreviewRgba(blackBitmap, 8, 1)], [...black]);
+});
+
 test('Bluetooth label blocks fit within both sizes and preserve the barcode layout', () => {
   for (const sizeKey of ['38x25', '32x18']) {
     const rendered = renderBluetoothTestLabel({
@@ -134,8 +151,10 @@ test('original and current price form one centred row inside both label sizes', 
       price: '2650.00',
       originalPrice: '3180.00',
     }, 'price', sizeKey);
+    const { layout } = rendered.result;
     const original = rendered.texts.find(({ text }) => text === 'BDT 3180.00');
     const current = rendered.texts.find(({ text }) => text === 'BDT 2650.00');
+    const barcodeNumber = rendered.texts.find(({ text }) => text === 'PB123456');
     const originalSize = Number(original.font.match(/(\d+)px/)[1]);
     const currentSize = Number(current.font.match(/(\d+)px/)[1]);
     const originalWidth = original.text.length * originalSize * 0.5;
@@ -146,9 +165,11 @@ test('original and current price form one centred row inside both label sizes', 
     assert.ok(left >= 12);
     assert.ok(right <= rendered.width - 12);
     assert.equal((left + right) / 2, rendered.width / 2);
-    assert.match(original.font, sizeKey === '38x25' ? /600 16px/ : /600 10px/);
+    assert.match(original.font, /700 18px/);
     assert.match(current.font, sizeKey === '38x25' ? /700 24px/ : /700 16px/);
     assert.ok(rendered.texts.every(({ text }) => !text.includes('/')));
+    assert.ok(layout.priceY - (barcodeNumber.y + (sizeKey === '38x25' ? 14 : 10) / 2) >= 6);
+    assert.ok(rendered.height - (layout.priceY + layout.price.height) >= 10);
   }
 });
 
@@ -172,7 +193,7 @@ test('original-price strikethrough is a solid 2-dot line across the original tex
   }
 });
 
-test('wide original-price rows use the specified smaller font sizes', () => {
+test('wide original-price rows retain readable bold text and reduce current-price size to fit', () => {
   const rendered = renderBluetoothTestLabel({
     name: 'Sample',
     barcode: 'PB123456',
@@ -182,8 +203,8 @@ test('wide original-price rows use the specified smaller font sizes', () => {
   const original = rendered.texts.find(({ text }) => text === 'BDT 99999999999');
   const current = rendered.texts.find(({ text }) => text === 'BDT 9999999999');
 
-  assert.match(original.font, /14px/);
-  assert.match(current.font, /22px/);
+  assert.match(original.font, /700 18px/);
+  assert.match(current.font, /700 18px/);
 });
 
 test('price without an original prints only a centred 26px bold current price', () => {

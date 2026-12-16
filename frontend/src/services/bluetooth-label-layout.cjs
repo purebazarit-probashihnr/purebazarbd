@@ -105,20 +105,12 @@ function drawLabel(context, label, labelType, sizeKey, dimensions) {
     const currentText = `BDT ${label.price}`;
     if (hasOriginalPrice) {
       const originalText = `BDT ${label.originalPrice}`;
-      let originalFontSize = compact ? 10 : 16;
+      const originalFontSize = 18;
       let currentFontSize = compact ? 16 : 24;
-      let originalWidth = measureTextAtSize(context, originalText, originalFontSize, 600);
+      let originalWidth = measureTextAtSize(context, originalText, originalFontSize, 700);
       let currentWidth = measureTextAtSize(context, currentText, currentFontSize, 700);
-      if (!compact && originalWidth + 14 + currentWidth > contentWidth) {
-        originalFontSize = 14;
-        currentFontSize = 22;
-        originalWidth = measureTextAtSize(context, originalText, originalFontSize, 600);
-        currentWidth = measureTextAtSize(context, currentText, currentFontSize, 700);
-      }
       while (originalWidth + 14 + currentWidth > contentWidth && currentFontSize > 12) {
-        originalFontSize -= 1;
         currentFontSize -= 1;
-        originalWidth = measureTextAtSize(context, originalText, originalFontSize, 600);
         currentWidth = measureTextAtSize(context, currentText, currentFontSize, 700);
       }
       if (originalWidth + 14 + currentWidth > contentWidth) {
@@ -132,7 +124,7 @@ function drawLabel(context, label, labelType, sizeKey, dimensions) {
         originalWidth,
         currentWidth,
         width: originalWidth + 14 + currentWidth,
-        height: compact ? 18 : 26,
+        height: compact ? 22 : 26,
       };
     } else {
       const fontSize = fitFont(context, currentText, contentWidth, compact ? 16 : 26);
@@ -178,7 +170,7 @@ function drawLabel(context, label, labelType, sizeKey, dimensions) {
 
   context.font = `600 ${numberFontSize}px Arial, sans-serif`;
   context.fillText(String(label.barcode), centerX, y + numberHeight / 2);
-  y += numberHeight + gap;
+  y += numberHeight + (price?.originalText ? 6 : gap);
 
   let priceY = null;
   if (price) {
@@ -187,7 +179,7 @@ function drawLabel(context, label, labelType, sizeKey, dimensions) {
     if (price.originalText) {
       const rowLeft = centerX - price.width / 2;
       const originalCenterX = rowLeft + price.originalWidth / 2;
-      context.font = `600 ${price.originalFontSize}px Arial, sans-serif`;
+      context.font = `700 ${price.originalFontSize}px Arial, sans-serif`;
       context.fillText(price.originalText, originalCenterX, priceCenterY);
       context.fillRect(rowLeft, priceCenterY - 1, price.originalWidth, 2);
       context.font = `700 ${price.currentFontSize}px Arial, sans-serif`;
