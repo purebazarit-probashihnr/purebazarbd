@@ -1,7 +1,7 @@
 importScripts('/receipt-logo-path.js');
 importScripts('/offline-navigation.js');
 
-const CACHE_NAME = 'purebazar-pos-v2';
+const CACHE_NAME = 'purebazar-pos-v3';
 const POS_URL = '/orders/pos';
 const PROFILE_CACHE = 'purebazar-offline-profile-v1';
 const PROFILE_KEY = '/__purebazar_offline_profile__';
@@ -15,6 +15,7 @@ self.addEventListener('install', (event) => {
     await cache.put(POS_URL, response);
     await cache.add('/receipt-logo-path.js');
     await cache.add(self.PUREBAZAR_RECEIPT_LOGO_PATH);
+    await cache.add('/logo.jpeg?v=2');
     const assets = [...html.matchAll(/(?:src|href)="([^"]*\/_next\/static\/[^"]+)"/g)]
       .map((match) => new URL(match[1], self.location.origin).href)
       .filter((asset, index, list) => list.indexOf(asset) === index);
@@ -41,7 +42,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
-  if (url.pathname.startsWith('/_next/static/') || /\.(?:js|css|woff2?|png|svg|ico)$/.test(url.pathname)) {
+  if (url.pathname.startsWith('/_next/static/') || /\.(?:js|css|woff2?|jpe?g|png|svg|ico)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       const cached = await cache.match(request);

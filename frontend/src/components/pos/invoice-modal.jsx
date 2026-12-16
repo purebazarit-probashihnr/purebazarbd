@@ -30,9 +30,8 @@ function ReceiptLogo() {
 
   useEffect(() => {
     let active = true;
-    const brandSource = '/brand/receipt-logo.png';
-    const fallbackSource = window.PUREBAZAR_RECEIPT_LOGO_PATH;
-    const sources = [...new Set([brandSource, fallbackSource].filter(Boolean))];
+    const brandSource = window.PUREBAZAR_RECEIPT_LOGO_PATH || '/brand/receipt-logo.png?v=2';
+    const sources = [brandSource];
     (async () => {
       const failures = [];
       for (const source of sources) {

@@ -11,6 +11,11 @@ import ServiceWorkerRegistration from '@/components/common/service-worker-regist
 export const metadata = {
   title: 'PureBazar',
   description: 'Offline inventory and POS',
+  icons: {
+    icon: { url: '/logo.jpeg?v=2', type: 'image/jpeg' },
+    shortcut: { url: '/logo.jpeg?v=2', type: 'image/jpeg' },
+    apple: { url: '/logo.jpeg?v=2', type: 'image/jpeg' },
+  },
 };
 
 export const viewport = {

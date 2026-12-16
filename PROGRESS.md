@@ -768,7 +768,7 @@
 
 - [x] Receipt in Sales History and main logo
 	- Files: Added scoped and audited receipt reprints from bill rows and bill details; shared POS invoice layout and stored-order receipt builder; thermal monochrome static logo.
-	- Decisions: Receipts use saved order totals and payment/line snapshots, mark all history opens `COPY - Reprint`, and audit actor, timestamp, and order. The service worker precaches `/logo.png` for offline receipt printing. No database migration was run.
+	- Decisions: Receipts use saved order totals and payment/line snapshots, mark all history opens `COPY - Reprint`, and audit actor, timestamp, and order. The service worker precaches `/logo.jpeg?v=2` for offline branding. No database migration was run.
 	- Validation: Backend Jest passes (53 suites, 392 tests); receipt builder tests pass (4/4); frontend production build passes. Full frontend tests pass 43/44; the remaining existing i18n assertion reports nine unrelated untranslated strings.
 
 - [x] All inventory view and vendor columns
@@ -793,7 +793,7 @@
 
 - [x] Fix receipt logo path
 	- Files: Shared public receipt-logo path module; receipt modal image loading; service worker logo precache; focused public-asset test.
-	- Decisions: Receipt preview and print use the existing `/logo.png` asset with no missing-path probes; the service worker caches the path module and logo for offline printing. Existing monochrome conversion, centering, and 58 mm/80 mm width limits remain unchanged. No database migration was run.
+	- Decisions: Receipt preview and print use `/brand/receipt-logo.png?v=2` with no missing-path probes; the service worker caches the path module and receipt logo for offline printing. Existing monochrome conversion, centering, and 58 mm/80 mm width limits remain unchanged. No database migration was run.
 	- Validation: Frontend production build passes; receipt-logo asset test passes. Full frontend tests pass 53/54; the existing i18n test fails for three untranslated goods-receive strings.
 
 - [x] Offline POS only for cashier and outlet manager
@@ -917,7 +917,7 @@
 
 - [x] Fix mobile print canvas taint
 	- Files: `frontend/src/services/webBluetoothPrint.js`, `frontend/src/services/receipt-logo.js`, receipt/label print views, CSS, and focused frontend tests.
-	- Decisions: Mobile DOM bitmap rendering uses a `data:image/svg+xml` foreignObject URL instead of a blob URL; clone images and CSS image URLs are fetched and converted to data URLs before canvas rendering; the own-frontend receipt logo is fetched as a data URL and cache; receipt logo and print asset failures identify the failing asset/URL. External logo use is not required because `/brand/receipt-logo.png` is served locally.
+	- Decisions: Mobile DOM bitmap rendering uses a `data:image/svg+xml` foreignObject URL instead of a blob URL; clone images and CSS image URLs are fetched and converted to data URLs before canvas rendering; the own-frontend receipt logo is fetched as a data URL and cache; receipt logo and print asset failures identify the failing asset/URL. External logo use is not required because `/brand/receipt-logo.png?v=2` is served locally.
 	- Validation: Frontend tests pass (111/111); frontend production build passes; all backend Jest tests pass (54 suites, 437 tests).
 
 - [x] BT-2 Remove foreignObject mobile print rendering
@@ -987,3 +987,8 @@
 	- Files: Bluetooth label raster jobs, Web Bluetooth transport, shared print button, Barcode & Labels printer settings, and focused Bluetooth tests.
 	- Decisions: Send each expanded label/copy as its own TSPL job, wait the persisted 700 ms default (minimum 300 ms) between jobs, retry failed BLE chunks up to three times, and report per-label progress plus sent counts on failure. Label artwork, receipt, USB, and polarity behavior are unchanged.
 	- Validation: Frontend tests pass (142/142); backend tests pass (54 suites, 437 tests); frontend production build passes. Mock-timer tests verify five independent jobs, awaited delays, 1/5–5/5 progress, transient retry, and partial failure counts.
+
+- [x] BT-16 Replace site and receipt logos
+	- Files: Main and receipt logo assets/paths, login/sidebar/challan images, root metadata icons, service-worker precache/version, and receipt asset test.
+	- Decisions: Use the cache-busted `logo.jpeg` for site branding and browser icons, and the same-origin cache-busted `brand/receipt-logo.png` for USB and Bluetooth receipts. Keep receipt rendering/printing behavior unchanged and replace the old POS cache when the worker activates.
+	- Validation: Frontend tests pass (142/142); all backend Jest tests pass (54 suites, 437 tests); frontend production build passes. No migration was run.

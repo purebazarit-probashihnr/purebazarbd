@@ -31,7 +31,7 @@ export default function LoginPage() {
         <a className="login-brand" href="/login" aria-label="PureBazar home">
           <span className="">
             <img
-              src="/logo.png"
+              src="/logo.jpeg?v=2"
               alt="PureBazar Logo"
               className="brand-logo-img"
               style={{ height: "46px", width: "auto", objectFit: "contain" }}
@@ -66,7 +66,7 @@ export default function LoginPage() {
           <div className="login-mobile-brand">
               <span className="">
                 <img
-                  src="/logo.png"
+                  src="/logo.jpeg?v=2"
                   alt="PureBazar Logo"
                   className="brand-logo-img"
                   style={{

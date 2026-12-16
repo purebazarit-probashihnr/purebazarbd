@@ -13,8 +13,9 @@ describe('receipt logo path', () => {
     const scope = {};
     runInNewContext(pathModule, { self: scope, window: scope });
 
-    const logoPath = scope.PUREBAZAR_RECEIPT_LOGO_PATH;
-    assert.equal(typeof logoPath, 'string');
-    assert.ok(existsSync(resolve(publicDir, logoPath.slice(1))), `${logoPath} is missing from frontend/public`);
+    const logoUrl = new URL(scope.PUREBAZAR_RECEIPT_LOGO_PATH, 'https://purebazar.test');
+    assert.equal(logoUrl.pathname, '/brand/receipt-logo.png');
+    assert.equal(logoUrl.search, '?v=2');
+    assert.ok(existsSync(resolve(publicDir, logoUrl.pathname.slice(1))), `${logoUrl.pathname} is missing from frontend/public`);
   });
 });
