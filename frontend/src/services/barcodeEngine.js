@@ -137,6 +137,57 @@ function getCode128Modules(value) {
   return modules;
 }
 
+function getBluetoothCode128Modules(value) {
+  const text = String(value || '');
+  if (!text || !/^[\x20-\x7E]+$/.test(text)) {
+    throw new Error('Code 128 requires non-empty printable ASCII text.');
+  }
+  const codes = [104];
+  let codeSet = 'B';
+  for (let index = 0; index < text.length;) {
+    let digitRun = 0;
+    while (/\d/.test(text[index + digitRun] || '') && index + digitRun < text.length) digitRun += 1;
+    if (digitRun >= 4) {
+      if (digitRun % 2 === 1) {
+        if (codeSet === 'C') {
+          codes.push(100);
+          codeSet = 'B';
+        }
+        codes.push(text.charCodeAt(index) - 32);
+        index += 1;
+        digitRun -= 1;
+      }
+      if (codeSet === 'B') {
+        codes.push(99);
+        codeSet = 'C';
+      }
+      for (let pair = 0; pair < digitRun; pair += 2) {
+        codes.push(Number(text.slice(index + pair, index + pair + 2)));
+      }
+      index += digitRun;
+      continue;
+    }
+    if (codeSet === 'C') {
+      codes.push(100);
+      codeSet = 'B';
+    }
+    codes.push(text.charCodeAt(index) - 32);
+    index += 1;
+  }
+
+  const checksum = codes.reduce((sum, code, index) => sum + (index ? code * index : code), 0) % 103;
+  codes.push(checksum, 106);
+  const modules = [];
+  codes.forEach((code) => {
+    let isBar = true;
+    for (const width of CODE128_PATTERNS[code]) {
+      for (let index = 0; index < Number(width); index += 1) modules.push(isBar);
+      isBar = !isBar;
+    }
+  });
+  return modules;
+}
+
 function getCode128Layout(value) {
   const modules = getCode128Modules(value);
   const quietModules = 8;
@@ -373,6 +424,7 @@ module.exports = {
   getLabelLayout,
   barcodeSourceForEntry,
   getCode128Modules,
+  getBluetoothCode128Modules,
   getCode128Layout,
   getBarcodeModules,
   getEan8Modules,

@@ -22,6 +22,9 @@ const {
   shouldUseReceiptFallback,
   buildBluetoothTestPrintBytes,
   buildBluetoothSpeedTestJob,
+  buildBluetoothLabelBytes,
+  getCenteredLabelBarcodeLayout,
+  packLabelBitmap,
   buildEscPosReceiptBands,
   BLUETOOTH_SPEED_PRESETS,
 } = bluetoothPrint;
@@ -329,6 +332,107 @@ test('barcode setting defaults on, is persisted per device, and supports off', (
   assert.ok(storage.has('purebazar.bluetooth.printerSettings.printer-a'));
 });
 
+test('label settings default off and persist inversion and even dot offsets per device', () => {
+  const storage = installLocalStorage();
+  const defaults = bluetoothPrint.normalizePrinterSettings({});
+  assert.equal(defaults.invertLabel, false);
+  assert.equal(defaults.labelXOffsetDots, 0);
+  assert.equal(defaults.labelYOffsetDots, 0);
+
+  bluetoothPrint.savePrinterSettings({
+    invertLabel: true,
+    labelXOffsetDots: -41,
+    labelYOffsetDots: 41,
+  }, 'label-printer-a');
+  const saved = bluetoothPrint.getPrinterSettings('label-printer-a');
+  assert.equal(saved.invertLabel, true);
+  assert.equal(saved.labelXOffsetDots, -40);
+  assert.equal(saved.labelYOffsetDots, 40);
+  assert.equal(bluetoothPrint.getPrinterSettings('label-printer-b').invertLabel, false);
+  assert.ok(storage.has('purebazar.bluetooth.printerSettings.label-printer-a'));
+});
+
+test('label bitmap packs black as one, white and row padding as zero, and inversion swaps pixels', () => {
+  const rgba = new Uint8ClampedArray(8 * 4);
+  for (let x = 0; x < 8; x += 1) {
+    rgba.set([255, 255, 255, 255], x * 4);
+  }
+  rgba.set([0, 0, 0, 255], 16);
+  const packed = packLabelBitmap(rgba, 8, 1);
+  assert.equal(packed[0], 0x08);
+  const inverted = packLabelBitmap(rgba, 8, 1, true);
+  assert.equal(inverted[0], 0xf7);
+
+  const padded = packLabelBitmap(rgba.slice(0, 5 * 4), 5, 1);
+  assert.equal(padded[0], 0x08);
+  assert.equal(padded[0] & 0x07, 0);
+});
+
+test('Bluetooth label barcode has equal quiet gaps of at least 20 dots for both sizes', () => {
+  for (const sizeKey of ['38x25', '32x18']) {
+    const layout = getCenteredLabelBarcodeLayout('PB123456', sizeKey);
+    assert.equal(layout.leftGap, layout.rightGap);
+    assert.ok(layout.leftGap >= 20);
+    assert.equal(layout.moduleWidth, 2);
+  }
+});
+
+test('Bluetooth label renderer fits a two-line name and sends centered label metadata with configured offsets', () => {
+  const contexts = [];
+  function createCanvas(width, height) {
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    for (let index = 0; index < pixels.length; index += 4) {
+      pixels.set([255, 255, 255, 255], index);
+    }
+    const context = {
+      fillStyle: '#000',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+      font: '',
+      measureText(text) {
+        const fontSize = Number(this.font.match(/(\d+)px/)?.[1]) || 10;
+        return { width: String(text).length * fontSize * 0.5 };
+      },
+      fillRect(x, y, rectWidth, rectHeight) {
+        const color = this.fillStyle === '#fff' ? 255 : 0;
+        for (let row = Math.max(0, Math.floor(y)); row < Math.min(height, Math.ceil(y + rectHeight)); row += 1) {
+          for (let column = Math.max(0, Math.floor(x)); column < Math.min(width, Math.ceil(x + rectWidth)); column += 1) {
+            const offset = (row * width + column) * 4;
+            pixels.set([color, color, color, 255], offset);
+          }
+        }
+      },
+      fillText(text, x, y) {
+        contexts.push({ text, x, y, align: this.textAlign });
+      },
+      getImageData() {
+        return { data: pixels };
+      },
+    };
+    return { width, height, getContext: () => context };
+  }
+
+  const result = buildBluetoothLabelBytes([{
+    displayName: 'Organic Herbal Hair Oil with Natural Ingredients',
+    barcode: 'PB123456',
+    price: '12.50',
+  }], 'price', '32x18', createCanvas, { labelXOffsetDots: -2, labelYOffsetDots: 4 });
+  const commandText = new TextDecoder().decode(result.bytes);
+  assert.equal(result.width, 256);
+  assert.equal(result.height, 144);
+  assert.ok(result.blackPixelCount > 0);
+  assert.match(commandText, /BITMAP -2,4,32,144,0,/);
+  assert.ok(contexts.filter(({ text }) => text.includes('Organic') || text.includes('Ingredients')).length <= 2);
+  assert.ok(contexts.some(({ text }) => text === 'PB123456'));
+  assert.ok(contexts.some(({ text }) => text === 'BDT 12.50'));
+  const standardSize = buildBluetoothLabelBytes([{
+    displayName: 'Sample',
+    barcode: 'PB123456',
+    price: '12.50',
+  }], 'price', '38x25', createCanvas);
+  assert.equal(standardSize.bytes.length, 7669);
+});
+
 test('Code 128 barcode uses 2px modules until its width requires 1px', () => {
   const normal = getBluetoothBarcodeLayout('INV-1024');
   assert.equal(normal.moduleWidth, 2);
@@ -489,4 +593,9 @@ test('receipt and label screens use the shared visible Bluetooth connection cont
   assert.match(receiptSource, /Chunk size/);
   assert.match(receiptSource, /Darkness/);
   assert.match(labelSource, /<BluetoothPrintButton/);
+  assert.match(labelSource, /Invert label \(swap black\/white\)/);
+  assert.match(labelSource, /Label X offset \(dots\)/);
+  assert.match(labelSource, /Label Y offset \(dots\)/);
+  assert.match(labelSource, /min="-40"\s+max="40"\s+step="2"/);
+  assert.match(labelSource, /labelSizeMm:/);
 });

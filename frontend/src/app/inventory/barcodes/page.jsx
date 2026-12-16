@@ -11,7 +11,7 @@ import { T } from '@/i18n/language-provider';
 import useToastMessages from '@/hooks/use-toast-messages';
 import CameraBarcodeScanner from '@/components/common/camera-barcode-scanner';
 import BluetoothPrintButton from '@/components/common/bluetooth-print-button';
-import { buildLabelTsplBitmap } from '@/services/webBluetoothPrint';
+import { buildBluetoothLabelBytes, getPrinterSettings, savePrinterSettings } from '@/services/webBluetoothPrint';
 import '../barcode-print.css';
 
 export default function BarcodesPage() {
@@ -24,12 +24,19 @@ export default function BarcodesPage() {
   const [labelType, setLabelType] = useState('price');
   const [sizeKey, setSizeKey] = useState(DEFAULT_LABEL_SIZE);
   const [horizontalOffset, setHorizontalOffset] = useState('2');
+  const [printerDeviceId, setPrinterDeviceId] = useState('');
+  const [labelPrinterSettings, setLabelPrinterSettings] = useState({
+    invertLabel: false,
+    labelXOffsetDots: 0,
+    labelYOffsetDots: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   useToastMessages({ success: notice, error });
 
   useEffect(() => {
+    setLabelPrinterSettings(getPrinterSettings());
     const storedOffset = window.localStorage.getItem('purebazar-label-horizontal-offset-mm');
     if (storedOffset === null) return;
     const parsedOffset = Number(storedOffset);
@@ -43,6 +50,19 @@ export default function BarcodesPage() {
     if (nextOffset !== '' && Number.isFinite(parsedOffset)) {
       window.localStorage.setItem('purebazar-label-horizontal-offset-mm', String(Math.min(20, Math.max(-20, parsedOffset))));
     }
+  }
+
+  function handlePrinterSettingsDevice(deviceId) {
+    setPrinterDeviceId(deviceId || '');
+    setLabelPrinterSettings(getPrinterSettings(deviceId));
+  }
+
+  function updateLabelPrinterSetting(changes) {
+    const saved = savePrinterSettings({
+      ...getPrinterSettings(printerDeviceId),
+      ...changes,
+    }, printerDeviceId);
+    setLabelPrinterSettings(saved);
   }
 
   useEffect(() => {
@@ -193,29 +213,66 @@ export default function BarcodesPage() {
               contentMode="label"
               label="Print"
               disabled={!generated}
-              buildBytes={async () => {
+              onPrinterSettingsDevice={handlePrinterSettingsDevice}
+              settings={(
+                <>
+                  <label className="flex items-center gap-2 text-sm text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={labelPrinterSettings.invertLabel}
+                      onChange={(event) => updateLabelPrinterSetting({ invertLabel: event.target.checked })}
+                    />
+                    Invert label (swap black/white)
+                  </label>
+                  <label className="flex flex-col gap-1 text-sm text-slate-700">
+                    Label X offset (dots)
+                    <input
+                      className="rounded border border-slate-300 px-2 py-1"
+                      type="number"
+                      min="-40"
+                      max="40"
+                      step="2"
+                      value={labelPrinterSettings.labelXOffsetDots}
+                      onChange={(event) => updateLabelPrinterSetting({ labelXOffsetDots: event.target.value })}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-sm text-slate-700">
+                    Label Y offset (dots)
+                    <input
+                      className="rounded border border-slate-300 px-2 py-1"
+                      type="number"
+                      min="-40"
+                      max="40"
+                      step="2"
+                      value={labelPrinterSettings.labelYOffsetDots}
+                      onChange={(event) => updateLabelPrinterSetting({ labelYOffsetDots: event.target.value })}
+                    />
+                  </label>
+                </>
+              )}
+              buildBytes={async (printerSettings) => {
                 if (sizeKey !== '38x25' && sizeKey !== '32x18') {
                   throw new Error('Mobile Bluetooth printing supports only 38x25 and 32x18 labels.');
                 }
-                const preview = document.querySelector('#label-print-preview');
-                const articles = preview ? [...preview.querySelectorAll('.label-card')] : [];
-                const jobs = [];
-                let labelIndex = 0;
-                for (const item of queuedProducts) {
-                  const copies = Number(item.copies ?? 1);
-                  const article = articles[labelIndex];
-                  if (!article) throw new Error('The printable label DOM is not available.');
-                  jobs.push(await buildLabelTsplBitmap(article, sizeKey, copies, Number(horizontalOffset)));
-                  labelIndex += copies;
-                }
-                const length = jobs.reduce((sum, job) => sum + job.length, 0);
-                const bytes = new Uint8Array(length);
-                let offset = 0;
-                jobs.forEach((job) => {
-                  bytes.set(job, offset);
-                  offset += job.length;
-                });
-                return bytes;
+                const result = buildBluetoothLabelBytes(
+                  generated.labels,
+                  labelType,
+                  sizeKey,
+                  (width, height) => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    return canvas;
+                  },
+                  printerSettings,
+                );
+                return {
+                  ...result,
+                  canvasWidth: result.width,
+                  canvasHeight: result.height,
+                  bytesSent: result.bytes.length,
+                  labelSizeMm: `${result.widthMm} x ${result.heightMm} mm`,
+                };
               }}
             />
           </div>

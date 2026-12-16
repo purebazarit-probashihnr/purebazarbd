@@ -24,9 +24,9 @@ test('browser label pages match total copies and keep batch order', () => {
   assert.ok(pageBreaks, 'each label card starts its own print page');
   assert.match(printCss, /\.label-card:last-child \{ break-after: auto; page-break-after: auto; \}/);
   assert.equal((page.match(/label="Print"/g) || []).length, 1);
-  assert.doesNotMatch(page, /buildBluetoothLabelBytes|Bluetooth X offset|Bluetooth Y offset/);
-  assert.match(page, /buildLabelTsplBitmap/);
-  assert.match(page, /#label-print-preview/);
+  assert.match(page, /buildBluetoothLabelBytes/);
+  assert.doesNotMatch(page, /buildLabelTsplBitmap/);
+  assert.match(page, /id="label-print-preview"/);
   assert.match(page, /Label mode/);
 });
 

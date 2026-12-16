@@ -143,14 +143,21 @@ export default function BluetoothPrintButton({
       if (!(bytes instanceof Uint8Array)) throw new Error('Bluetooth printer output must be a Uint8Array.');
       if (!bytes || bytes.length === 0) throw new Error('There is no printer output to send.');
       if (result && typeof result === 'object') {
+        const labelMode = contentMode === 'label';
         if (Number(result.blackPixelCount) === 0) {
           setNotice([
-            'Receipt rendered blank',
-            `Element ${formatElementSize(result)}`,
-            `Measured ${Number(result.measuredElementWidth) || 0}x${Number(result.measuredElementHeight) || 0} px`,
-            `Canvas ${result.canvasWidth || 0}x${result.canvasHeight || 0}`,
-            `Black before threshold: ${Number(result.blackPixelCountBeforeThreshold) || 0}`,
-            `Black after threshold: 0`,
+            labelMode ? 'Label rendered blank' : 'Receipt rendered blank',
+            ...(labelMode ? [
+              `Label size ${result.labelSizeMm || 'unknown'}`,
+              `Canvas ${result.canvasWidth || 0}x${result.canvasHeight || 0} px`,
+              `Bytes sent ${bytes.length}`,
+            ] : [
+              `Element ${formatElementSize(result)}`,
+              `Measured ${Number(result.measuredElementWidth) || 0}x${Number(result.measuredElementHeight) || 0} px`,
+              `Canvas ${result.canvasWidth || 0}x${result.canvasHeight || 0}`,
+              `Black before threshold: ${Number(result.blackPixelCountBeforeThreshold) || 0}`,
+              'Black after threshold: 0',
+            ]),
             result.debug || '',
           ].join(' · '));
           setPreview({
@@ -165,6 +172,8 @@ export default function BluetoothPrintButton({
             blackPixelCountBeforeThreshold: Number(result.blackPixelCountBeforeThreshold) || 0,
             blackPixelCountAfterThreshold: Number(result.blackPixelCount) || 0,
             debug: result.debug || '',
+            labelSizeMm: result.labelSizeMm || '',
+            bytesSent: Number(result.bytesSent) || bytes.length,
           });
           return;
         }
@@ -180,17 +189,21 @@ export default function BluetoothPrintButton({
           blackPixelCountBeforeThreshold: Number(result.blackPixelCountBeforeThreshold) || 0,
           blackPixelCountAfterThreshold: Number(result.blackPixelCount) || 0,
           debug: result.debug || '',
+          labelSizeMm: result.labelSizeMm || '',
+          bytesSent: Number(result.bytesSent) || bytes.length,
         });
-        setNotice([
-          `Element ${formatElementSize(result)}`,
-          `Measured ${Number(result.measuredElementWidth) || 0}x${Number(result.measuredElementHeight) || 0} px`,
-          `Canvas ${result.canvasWidth || 0}x${result.canvasHeight || 0}`,
-          `Black before threshold: ${Number(result.blackPixelCountBeforeThreshold) || 0}`,
-          `Black after threshold: ${Number(result.blackPixelCount) || 0}`,
-          result.debug || '',
-        ].join(' · '));
+        setNotice(labelMode
+          ? `Label size ${result.labelSizeMm || 'unknown'} · Canvas ${result.canvasWidth || 0}x${result.canvasHeight || 0} px · Black pixels ${Number(result.blackPixelCount) || 0} · Bytes sent ${bytes.length}`
+          : [
+            `Element ${formatElementSize(result)}`,
+            `Measured ${Number(result.measuredElementWidth) || 0}x${Number(result.measuredElementHeight) || 0} px`,
+            `Canvas ${result.canvasWidth || 0}x${result.canvasHeight || 0}`,
+            `Black before threshold: ${Number(result.blackPixelCountBeforeThreshold) || 0}`,
+            `Black after threshold: ${Number(result.blackPixelCount) || 0}`,
+            result.debug || '',
+          ].join(' · '));
       }
-      console.log(`[Bluetooth label TSPL] totalBytes=${bytes.length}`);
+      console.log(`[Bluetooth ${contentMode === 'label' ? 'label TSPL' : 'receipt'}] totalBytes=${bytes.length}`);
       const sendResult = await sendBluetoothBytes(connection.device, connection.characteristic, bytes, {
         delayMs: printerSettings.delayMs,
         chunkSize: printerSettings.chunkSize,
@@ -295,7 +308,7 @@ export default function BluetoothPrintButton({
 
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-      {preview && (
+      {preview && contentMode !== 'label' && (
         <div className="w-full rounded-lg border border-slate-200 bg-white p-2">
           {preview.previewUrl && (
             <img
@@ -338,6 +351,11 @@ export default function BluetoothPrintButton({
       >
         {busy ? 'Sending...' : label}
       </button>
+      {preview && contentMode === 'label' && (
+        <div className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-600">
+          Label size: {preview.labelSizeMm || 'unknown'} · Canvas: {preview.canvasWidth}x{preview.canvasHeight} px · Black pixels: {preview.blackPixelCount} · Bytes sent: {preview.bytesSent}
+        </div>
+      )}
       {notice && <p role="status" className="text-sm text-green-700">{notice}</p>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {settings && (

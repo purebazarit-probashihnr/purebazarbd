@@ -964,3 +964,8 @@
 	- Files: `frontend/src/services/bluetooth-receipt-layout.cjs`, `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/pos/invoice-modal.jsx`, frontend font dependencies, and focused Bluetooth tests.
 	- Decisions: Render the Bluetooth-only receipt clone with bundled Inter/Noto Sans Bengali fonts, separated item name and quantity/price rows, block separators, 576-dot layout spacing, and centered Code 128 barcode. Barcode printing defaults on and is stored per device; the existing Bluetooth fallback now retains the redesigned clone. USB and on-screen receipt rendering remain unchanged.
 	- Validation: Frontend tests pass (127); backend tests pass (54 suites, 437 tests); frontend production build passes. Browser bounding-box checks confirmed invoice visibility, centered barcode (0 px gap difference), 16 px item row gap, and no separator/text overlaps.
+
+- [x] BT-11 Bluetooth label bitmap, layout, and printer settings
+	- Files: Bluetooth label raster/service, Bluetooth printer settings and button, inventory barcode page, and focused frontend tests.
+	- Decisions: Render labels on a white 304x200 or 256x144 canvas, pack black as 1/white as 0 with zero row padding, and expose per-device polarity and even-dot X/Y offsets. Center all label text and 2-dot Code 128 bars with at least 20-dot equal side gaps; distribute vertical whitespace evenly and fit names within two bold lines. Show label size, canvas dimensions, black-pixel count, and bytes sent. Receipt and USB printing remain unchanged.
+	- Validation: Frontend tests pass (131); frontend production build passes; backend tests pass (54 suites, 437 tests). A 304x200 label remains 7,669 bytes.

@@ -1,4 +1,5 @@
 const { buildBluetoothReceiptLayout } = require('./bluetooth-receipt-layout.cjs');
+const { buildBluetoothLabelBytes, getCenteredLabelBarcodeLayout, packLabelBitmap } = require('./bluetooth-label-raster.cjs');
 
 const OPTIONAL_SERVICES = [
   '000018f0-0000-1000-8000-00805f9b34fb',
@@ -165,6 +166,13 @@ function clampMargin(value) {
   return Math.min(96, Math.max(0, Math.round(number)));
 }
 
+function clampLabelOffset(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 0;
+  const bounded = Math.min(40, Math.max(-40, number));
+  return Math.sign(bounded) * Math.round(Math.abs(bounded) / 2) * 2;
+}
+
 function normalizePrinterSettings(value = {}) {
   const chunkSize = [100, 180, 240].includes(Number(value.chunkSize)) ? Number(value.chunkSize) : 240;
   const delayMs = [0, 5, 10, 20].includes(Number(value.delayMs)) ? Number(value.delayMs) : 0;
@@ -176,6 +184,9 @@ function normalizePrinterSettings(value = {}) {
     delayMs,
     darkness,
     printBarcode: value.printBarcode !== false,
+    invertLabel: value.invertLabel === true,
+    labelXOffsetDots: clampLabelOffset(value.labelXOffsetDots),
+    labelYOffsetDots: clampLabelOffset(value.labelYOffsetDots),
   };
 }
 
@@ -409,32 +420,6 @@ async function renderDomToBitmap(element, options) {
   context.drawImage(renderedCanvas, 0, 0, renderedCanvas.width, renderedCanvas.height, 0, 0, widthDots, heightDots);
   const rgba = context.getImageData(0, 0, widthDots, heightDots).data;
   return { canvas, bitmap: encodeBitmap1Bit(rgba, widthDots, heightDots) };
-}
-
-async function buildLabelTsplBitmap(element, sizeKey, copies, horizontalOffsetMm = 0) {
-  const sizes = {
-    '38x25': { widthDots: 304, heightDots: 200, widthMm: 38, heightMm: 25 },
-    '32x18': { widthDots: 256, heightDots: 144, widthMm: 32, heightMm: 18 },
-  };
-  const size = sizes[sizeKey];
-  if (!size) throw new Error('Mobile label printing supports only 38x25 and 32x18.');
-  const copyCount = Number(copies);
-  if (!Number.isInteger(copyCount) || copyCount < 1 || copyCount > 500) throw new Error('Label copies must be a whole number from 1 to 500.');
-  const rect = element?.getBoundingClientRect();
-  const offsetPx = Number.isFinite(Number(horizontalOffsetMm))
-    ? Math.min(20, Math.max(-20, Number(horizontalOffsetMm))) * 96 / 25.4
-    : 0;
-  const rendered = await renderDomToBitmap(element, {
-    widthDots: size.widthDots,
-    heightDots: size.heightDots,
-    sourceWidthPx: rect?.width || (size.widthMm * 96 / 25.4),
-    sourceHeightPx: size.heightMm * 96 / 25.4,
-    transform: offsetPx ? `translateX(${offsetPx}px)` : 'none',
-  });
-  const encoder = new TextEncoder();
-  const prefix = encoder.encode(`SIZE ${size.widthMm} mm,${size.heightMm} mm\r\nGAP 2 mm,0 mm\r\nCLS\r\n`);
-  const bitmapCommand = encoder.encode(`BITMAP 0,0,${Math.ceil(size.widthDots / 8)},${size.heightDots},0,`);
-  return concatBytes([prefix, bitmapCommand, rendered.bitmap, encoder.encode(`\r\nPRINT 1,${copyCount}`)]);
 }
 
 async function buildReceiptTsplBitmap(element, paperWidth) {
@@ -798,9 +783,11 @@ function buildBluetoothSpeedTestJob(receiptBytes, presetLabel) {
 
 module.exports = {
   OPTIONAL_SERVICES,
+  buildBluetoothLabelBytes,
+  getCenteredLabelBarcodeLayout,
+  packLabelBitmap,
   calculateReceiptCanvasLayout,
   cropFullyWhiteRows,
-  buildLabelTsplBitmap,
   buildReceiptEscPosBitmap,
   buildReceiptTsplBitmap,
   buildEscPosReceiptBands,
