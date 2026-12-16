@@ -969,3 +969,8 @@
 	- Files: Bluetooth label raster/service, Bluetooth printer settings and button, inventory barcode page, and focused frontend tests.
 	- Decisions: Render labels on a white 304x200 or 256x144 canvas, pack black as 1/white as 0 with zero row padding, and expose per-device polarity and even-dot X/Y offsets. Center all label text and 2-dot Code 128 bars with at least 20-dot equal side gaps; distribute vertical whitespace evenly and fit names within two bold lines. Show label size, canvas dimensions, black-pixel count, and bytes sent. Receipt and USB printing remain unchanged.
 	- Validation: Frontend tests pass (131); frontend production build passes; backend tests pass (54 suites, 437 tests). A 304x200 label remains 7,669 bytes.
+
+- [x] BT-12 XP-T361U label polarity and vertical fit
+	- Files: `frontend/src/services/bluetooth-label-layout.cjs`, `frontend/src/services/bluetooth-label-raster.cjs`, barcode label page, Bluetooth print button, and focused label/Bluetooth tests.
+	- Decisions: Default label raster remains black ink on white; per-device inversion is retained under collapsed Advanced, with X/Y offsets unchanged. The 38x25 layout uses 10/12-dot margins, 18 px shop name, 16/14 px product name, 44-dot bars, and 4-dot block gaps; 32x18 scales font/bar heights while retaining 2-dot barcode modules. Original/current prices share one centered row with a drawn 2-dot strikethrough; the exact 1-bit payload is shown as preview with layout debug details. Receipts and USB printing remain unchanged.
+	- Validation: Frontend tests pass (137/137); frontend production build passes; backend tests pass (54 suites, 437 tests).

@@ -353,7 +353,15 @@ export default function BluetoothPrintButton({
       </button>
       {preview && contentMode === 'label' && (
         <div className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-600">
+          {preview.previewUrl && (
+            <img
+              src={preview.previewUrl}
+              alt="1-bit Bluetooth label bitmap preview"
+              className="mx-auto mb-2 block max-h-64 w-auto border border-slate-200 bg-white"
+            />
+          )}
           Label size: {preview.labelSizeMm || 'unknown'} · Canvas: {preview.canvasWidth}x{preview.canvasHeight} px · Black pixels: {preview.blackPixelCount} · Bytes sent: {preview.bytesSent}
+          {preview.debug && <p className="mt-1 text-xs text-slate-500">{preview.debug}</p>}
         </div>
       )}
       {notice && <p role="status" className="text-sm text-green-700">{notice}</p>}

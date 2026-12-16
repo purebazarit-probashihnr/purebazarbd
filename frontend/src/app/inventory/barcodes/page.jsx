@@ -216,14 +216,17 @@ export default function BarcodesPage() {
               onPrinterSettingsDevice={handlePrinterSettingsDevice}
               settings={(
                 <>
-                  <label className="flex items-center gap-2 text-sm text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={labelPrinterSettings.invertLabel}
-                      onChange={(event) => updateLabelPrinterSetting({ invertLabel: event.target.checked })}
-                    />
-                    Invert label (swap black/white)
-                  </label>
+                  <details className="rounded border border-slate-200 px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-medium text-slate-700">Advanced</summary>
+                    <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={labelPrinterSettings.invertLabel}
+                        onChange={(event) => updateLabelPrinterSetting({ invertLabel: event.target.checked })}
+                      />
+                      Invert label (swap black/white)
+                    </label>
+                  </details>
                   <label className="flex flex-col gap-1 text-sm text-slate-700">
                     Label X offset (dots)
                     <input
@@ -254,6 +257,7 @@ export default function BarcodesPage() {
                 if (sizeKey !== '38x25' && sizeKey !== '32x18') {
                   throw new Error('Mobile Bluetooth printing supports only 38x25 and 32x18 labels.');
                 }
+                let previewUrl = '';
                 const result = buildBluetoothLabelBytes(
                   generated.labels,
                   labelType,
@@ -265,9 +269,32 @@ export default function BarcodesPage() {
                     return canvas;
                   },
                   printerSettings,
+                  ({ width, height, bitmap }) => {
+                    if (previewUrl) return;
+                    const previewCanvas = document.createElement('canvas');
+                    previewCanvas.width = width;
+                    previewCanvas.height = height;
+                    const context = previewCanvas.getContext('2d');
+                    if (!context) throw new Error('Label preview canvas context is unavailable.');
+                    const image = context.createImageData(width, height);
+                    for (let y = 0; y < height; y += 1) {
+                      for (let x = 0; x < width; x += 1) {
+                        const pixel = (y * width + x) * 4;
+                        const isBlack = bitmap[y * Math.ceil(width / 8) + Math.floor(x / 8)] & (0x80 >> (x % 8));
+                        const color = isBlack ? 0 : 255;
+                        image.data[pixel] = color;
+                        image.data[pixel + 1] = color;
+                        image.data[pixel + 2] = color;
+                        image.data[pixel + 3] = 255;
+                      }
+                    }
+                    context.putImageData(image, 0, 0);
+                    previewUrl = previewCanvas.toDataURL('image/png');
+                  },
                 );
                 return {
                   ...result,
+                  previewUrl,
                   canvasWidth: result.width,
                   canvasHeight: result.height,
                   bytesSent: result.bytes.length,

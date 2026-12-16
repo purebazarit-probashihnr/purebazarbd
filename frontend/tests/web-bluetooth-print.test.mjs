@@ -587,15 +587,20 @@ test('mobile bitmap rendering uses html2canvas without foreignObject or tainted 
 test('receipt and label screens use the shared visible Bluetooth connection control', () => {
   const receiptSource = readFileSync(new URL('../src/components/pos/invoice-modal.jsx', import.meta.url), 'utf8');
   const labelSource = readFileSync(new URL('../src/app/inventory/barcodes/page.jsx', import.meta.url), 'utf8');
+  const printButtonSource = readFileSync(new URL('../src/components/common/bluetooth-print-button.jsx', import.meta.url), 'utf8');
   assert.match(receiptSource, /<BluetoothPrintButton/);
   assert.match(receiptSource, /Left margin \(dots\)/);
   assert.match(receiptSource, /Right margin \(dots\)/);
   assert.match(receiptSource, /Chunk size/);
   assert.match(receiptSource, /Darkness/);
   assert.match(labelSource, /<BluetoothPrintButton/);
+  assert.match(labelSource, /<summary className="cursor-pointer text-sm font-medium text-slate-700">Advanced<\/summary>/);
   assert.match(labelSource, /Invert label \(swap black\/white\)/);
   assert.match(labelSource, /Label X offset \(dots\)/);
   assert.match(labelSource, /Label Y offset \(dots\)/);
   assert.match(labelSource, /min="-40"\s+max="40"\s+step="2"/);
   assert.match(labelSource, /labelSizeMm:/);
+  assert.match(labelSource, /previewCanvas\.toDataURL\('image\/png'\)/);
+  assert.match(printButtonSource, /1-bit Bluetooth label bitmap preview/);
+  assert.match(printButtonSource, /preview\.debug/);
 });
