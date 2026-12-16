@@ -26,7 +26,6 @@ export default function BarcodesPage() {
   const [horizontalOffset, setHorizontalOffset] = useState('2');
   const [printerDeviceId, setPrinterDeviceId] = useState('');
   const [labelPrinterSettings, setLabelPrinterSettings] = useState({
-    invertLabel: false,
     labelXOffsetDots: 0,
     labelYOffsetDots: 0,
   });
@@ -216,17 +215,6 @@ export default function BarcodesPage() {
               onPrinterSettingsDevice={handlePrinterSettingsDevice}
               settings={(
                 <>
-                  <details className="rounded border border-slate-200 px-3 py-2">
-                    <summary className="cursor-pointer text-sm font-medium text-slate-700">Advanced</summary>
-                    <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={labelPrinterSettings.invertLabel}
-                        onChange={(event) => updateLabelPrinterSetting({ invertLabel: event.target.checked })}
-                      />
-                      Invert label (swap black/white)
-                    </label>
-                  </details>
                   <label className="flex flex-col gap-1 text-sm text-slate-700">
                     Label X offset (dots)
                     <input

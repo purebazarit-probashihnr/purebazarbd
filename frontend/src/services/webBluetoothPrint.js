@@ -184,7 +184,6 @@ function normalizePrinterSettings(value = {}) {
     delayMs,
     darkness,
     printBarcode: value.printBarcode !== false,
-    invertLabel: value.invertLabel === true,
     labelXOffsetDots: clampLabelOffset(value.labelXOffsetDots),
     labelYOffsetDots: clampLabelOffset(value.labelYOffsetDots),
   };

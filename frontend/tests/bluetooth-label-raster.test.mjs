@@ -54,33 +54,28 @@ function renderBluetoothTestLabel(label, labelType, sizeKey, options = {}) {
   return { result, texts, rectangles, pixels, bitmap, width, height };
 }
 
-test('default Bluetooth label polarity encodes black ink on a white background', () => {
+test('Bluetooth label polarity matches the XP-T361U black-ink-on-white output', () => {
   const rendered = renderBluetoothTestLabel({ name: 'Sample product', barcode: 'PB123456' }, 'barcode', '38x25');
 
-  assert.notEqual(rendered.bitmap[0] & 0x80, 0);
-  assert.ok(rendered.bitmap.some((byte) => byte !== 0xff));
+  assert.equal(rendered.bitmap[0] & 0x80, 0);
+  assert.ok(rendered.bitmap.some((byte) => byte !== 0));
   assert.equal(rendered.pixels[0], 255);
   assert.ok(rendered.rectangles.some(({ color, height }) => color === '#000' && height === 44));
   const shopName = rendered.texts.find(({ text }) => text === 'PureBazar');
   const shopPixel = Math.floor(shopName.y) * (rendered.width / 8) + Math.floor(shopName.x / 8);
-  assert.equal(rendered.bitmap[shopPixel] & (0x80 >> (Math.floor(shopName.x) % 8)), 0);
+  assert.notEqual(rendered.bitmap[shopPixel] & (0x80 >> (Math.floor(shopName.x) % 8)), 0);
 });
 
-test('TSPL bitmap uses white=1 and black=0 by default, with inversion swapping both', () => {
-  const white = new Uint8ClampedArray(8 * 4);
-  const black = new Uint8ClampedArray(8 * 4);
-  for (let x = 0; x < 8; x += 1) {
-    white.set([255, 255, 255, 255], x * 4);
-    black.set([0, 0, 0, 255], x * 4);
+test('TSPL BITMAP bytes preserve XP-T361U polarity and zero row-padding bits', () => {
+  const white = new Uint8ClampedArray(5 * 2 * 4);
+  const black = new Uint8ClampedArray(5 * 2 * 4);
+  for (let pixel = 0; pixel < 5 * 2; pixel += 1) {
+    white.set([255, 255, 255, 255], pixel * 4);
+    black.set([0, 0, 0, 255], pixel * 4);
   }
 
-  assert.equal(packLabelBitmap(white, 8, 1)[0], 0xff);
-  assert.equal(packLabelBitmap(black, 8, 1)[0], 0x00);
-  assert.equal(packLabelBitmap(white, 8, 1, true)[0], 0x00);
-  assert.equal(packLabelBitmap(black, 8, 1, true)[0], 0xff);
-  assert.equal(packLabelBitmap(white.slice(0, 5 * 4), 5, 1)[0], 0xff);
-  assert.equal(packLabelBitmap(black.slice(0, 5 * 4), 5, 1)[0], 0x07);
-  assert.equal(packLabelBitmap(white.slice(0, 5 * 4), 5, 1, true)[0], 0x00);
+  assert.deepEqual([...packLabelBitmap(white, 5, 2)], [0x00, 0x00]);
+  assert.deepEqual([...packLabelBitmap(black, 5, 2)], [0xf8, 0xf8]);
 });
 
 test('Bluetooth label blocks fit within both sizes and preserve the barcode layout', () => {
@@ -105,7 +100,7 @@ test('Bluetooth label blocks fit within both sizes and preserve the barcode layo
     assert.equal(barcode.moduleWidth, 2);
     assert.equal(layout.barcodeHeight, sizeKey === '38x25' ? 44 : 30);
     const nameLines = rendered.texts.filter(({ text }) => !['PureBazar', 'PB123456', 'BDT 3180.00', 'BDT 2650.00'].includes(text));
-    assert.ok(nameLines.length <= 2);
+    assert.equal(nameLines.length, 2);
     assert.ok(nameLines.every(({ font }) => sizeKey === '38x25' ? /(?:16|14)px/.test(font) : /(?:12|10)px/.test(font)));
     const lastNameLine = nameLines[nameLines.length - 1];
     const nameLineHeight = Math.ceil(Number(lastNameLine.font.match(/(\d+)px/)[1]) * 1.1);

@@ -24,7 +24,6 @@ const {
   buildBluetoothSpeedTestJob,
   buildBluetoothLabelBytes,
   getCenteredLabelBarcodeLayout,
-  packLabelBitmap,
   buildEscPosReceiptBands,
   BLUETOOTH_SPEED_PRESETS,
 } = bluetoothPrint;
@@ -332,40 +331,34 @@ test('barcode setting defaults on, is persisted per device, and supports off', (
   assert.ok(storage.has('purebazar.bluetooth.printerSettings.printer-a'));
 });
 
-test('label settings default off and persist inversion and even dot offsets per device', () => {
+test('label settings ignore legacy inversion values and persist only even dot offsets per device', () => {
   const storage = installLocalStorage();
+  storage.set('purebazar.bluetooth.printerSettings.label-printer-legacy', JSON.stringify({
+    invertLabel: true,
+    labelXOffsetDots: 4,
+  }));
+  const legacySettings = bluetoothPrint.getPrinterSettings('label-printer-legacy');
+  assert.equal(Object.hasOwn(legacySettings, 'invertLabel'), false);
+  bluetoothPrint.savePrinterSettings(legacySettings, 'label-printer-legacy');
+  assert.equal(
+    Object.hasOwn(JSON.parse(storage.get('purebazar.bluetooth.printerSettings.label-printer-legacy')), 'invertLabel'),
+    false,
+  );
+
   const defaults = bluetoothPrint.normalizePrinterSettings({});
-  assert.equal(defaults.invertLabel, false);
   assert.equal(defaults.labelXOffsetDots, 0);
   assert.equal(defaults.labelYOffsetDots, 0);
 
   bluetoothPrint.savePrinterSettings({
-    invertLabel: true,
     labelXOffsetDots: -41,
     labelYOffsetDots: 41,
   }, 'label-printer-a');
   const saved = bluetoothPrint.getPrinterSettings('label-printer-a');
-  assert.equal(saved.invertLabel, true);
+  assert.equal(Object.hasOwn(saved, 'invertLabel'), false);
   assert.equal(saved.labelXOffsetDots, -40);
   assert.equal(saved.labelYOffsetDots, 40);
-  assert.equal(bluetoothPrint.getPrinterSettings('label-printer-b').invertLabel, false);
+  assert.equal(Object.hasOwn(bluetoothPrint.getPrinterSettings('label-printer-b'), 'invertLabel'), false);
   assert.ok(storage.has('purebazar.bluetooth.printerSettings.label-printer-a'));
-});
-
-test('label bitmap packs white as one, black as zero, and inversion swaps pixels', () => {
-  const rgba = new Uint8ClampedArray(8 * 4);
-  for (let x = 0; x < 8; x += 1) {
-    rgba.set([255, 255, 255, 255], x * 4);
-  }
-  rgba.set([0, 0, 0, 255], 16);
-  const packed = packLabelBitmap(rgba, 8, 1);
-  assert.equal(packed[0], 0xf7);
-  const inverted = packLabelBitmap(rgba, 8, 1, true);
-  assert.equal(inverted[0], 0x08);
-
-  const padded = packLabelBitmap(rgba.slice(0, 5 * 4), 5, 1);
-  assert.equal(padded[0], 0xf7);
-  assert.equal(padded[0] & 0x07, 0x07);
 });
 
 test('Bluetooth label barcode has equal quiet gaps of at least 20 dots for both sizes', () => {
@@ -594,8 +587,7 @@ test('receipt and label screens use the shared visible Bluetooth connection cont
   assert.match(receiptSource, /Chunk size/);
   assert.match(receiptSource, /Darkness/);
   assert.match(labelSource, /<BluetoothPrintButton/);
-  assert.match(labelSource, /<summary className="cursor-pointer text-sm font-medium text-slate-700">Advanced<\/summary>/);
-  assert.match(labelSource, /Invert label \(swap black\/white\)/);
+  assert.doesNotMatch(labelSource, /Invert label|invertLabel/);
   assert.match(labelSource, /Label X offset \(dots\)/);
   assert.match(labelSource, /Label Y offset \(dots\)/);
   assert.match(labelSource, /min="-40"\s+max="40"\s+step="2"/);

@@ -974,3 +974,8 @@
 	- Files: `frontend/src/services/bluetooth-label-layout.cjs`, `frontend/src/services/bluetooth-label-raster.cjs`, and focused Bluetooth label tests.
 	- Decisions: TSPL BITMAP uses white=1, black=0, and 1 padding bits with Invert off; Invert on swaps pixel polarity. Keep per-device inversion, X/Y offsets, centered content, preview, and debug line. Add 6-dot name/barcode and 4-dot bar/number gaps; retain the 44-dot 38x25 bars because the price block remains at least 10 dots above the bottom edge. Preserve the strikethrough original-price row. Receipts and USB printing remain unchanged.
 	- Validation: Frontend tests pass (138/138); frontend production build passes; backend tests pass (54 suites, 437 tests).
+
+- [x] BT-13 Lock XP-T361U label polarity
+	- Files: Bluetooth label settings and raster encoder, Barcode & Labels UI, and focused Bluetooth label tests.
+	- Decisions: Permanently use the former Invert-on bitmap bytes (black=1, white=0, zero padding bits); ignore legacy saved inversion values and no longer include them when saving printer settings. Retain centered layout, offsets, preview/debug line, 44-dot bars, 6-dot name/barcode gap, 4-dot bars/number gap, minimum 10-dot bottom price clearance, and the original-price strikethrough. Receipt and USB printing remain unchanged.
+	- Validation: Frontend tests pass (137/137); frontend production build passes; backend tests pass (54 suites, 437 tests).
