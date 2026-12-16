@@ -1,5 +1,9 @@
 'use client';
 
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+import '@fontsource/noto-sans-bengali/600.css';
+import '@fontsource/noto-sans-bengali/700.css';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -204,6 +208,10 @@ export default function InvoiceModal({ receipt, onClose }) {
                     <option value="Normal">Normal</option>
                     <option value="Darker">Darker</option>
                   </select>
+                </label>
+                <label className="flex items-center gap-2 text-sm text-slate-700">
+                  <input aria-label="Print barcode on receipt" type="checkbox" checked={printerSettings.printBarcode} onChange={(event) => updatePrinterSettings({ printBarcode: event.target.checked })} />
+                  Print barcode on receipt
                 </label>
                 <label className="text-sm text-slate-700">
                   Left margin (dots)

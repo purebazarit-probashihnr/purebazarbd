@@ -9,6 +9,8 @@
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/noto-sans-bengali": "^5.3.1",
     "@reduxjs/toolkit": "^2.2.8",
     "axios": "^1.7.9",
     "html2canvas": "^1.4.1",

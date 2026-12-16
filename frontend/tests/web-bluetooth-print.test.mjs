@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import bluetoothPrint from '../src/services/webBluetoothPrint.js';
 
+const require = createRequire(import.meta.url);
 const {
   createBluetoothConnectionManager,
   discoverWritableCharacteristic,
@@ -23,13 +25,18 @@ const {
   buildEscPosReceiptBands,
   BLUETOOTH_SPEED_PRESETS,
 } = bluetoothPrint;
+const { getBluetoothBarcodeLayout } = require('../src/services/bluetooth-receipt-layout.cjs');
 
 test('Bluetooth DOM capture preserves the invoice line and uses block separators', () => {
   const source = readFileSync(new URL('../src/services/webBluetoothPrint.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /if \(\/\^Invoice:\\s\*\/\.test\(node\.textContent/);
-  assert.match(source, /clone\.querySelectorAll\('hr, \.receipt-separator'\)/);
-  assert.match(source, /rule\.style\.margin = '10px 0'/);
-  assert.match(source, /barcodeWrap\.style\.marginTop = '10px'/);
+  const layout = readFileSync(new URL('../src/services/bluetooth-receipt-layout.cjs', import.meta.url), 'utf8');
+  assert.match(source, /buildBluetoothReceiptLayout\(source, layout\.contentWidth, options\.printBarcode !== false\)/);
+  assert.match(source, /fallbackCanvas = await html2canvas\(clone/);
+  assert.doesNotMatch(source, /html2canvas\(visible/);
+  assert.match(layout, /`Invoice: \$\{invoiceNumber\}`/);
+  assert.match(layout, /height: '2px'/);
+  assert.match(layout, /margin: '10px 0'/);
+  assert.match(layout, /margin: '16px 0 8px'/);
 });
 
 function installLocalStorage() {
@@ -313,6 +320,25 @@ test('preset logic defaults to 240/0 and exposes the four speed presets', () => 
   assert.equal(normalized.darkness, 'Darker');
 });
 
+test('barcode setting defaults on, is persisted per device, and supports off', () => {
+  const storage = installLocalStorage();
+  assert.equal(bluetoothPrint.normalizePrinterSettings({}).printBarcode, true);
+  bluetoothPrint.savePrinterSettings({ printBarcode: false }, 'printer-a');
+  assert.equal(bluetoothPrint.getPrinterSettings('printer-a').printBarcode, false);
+  assert.equal(bluetoothPrint.getPrinterSettings('printer-b').printBarcode, true);
+  assert.ok(storage.has('purebazar.bluetooth.printerSettings.printer-a'));
+});
+
+test('Code 128 barcode uses 2px modules until its width requires 1px', () => {
+  const normal = getBluetoothBarcodeLayout('INV-1024');
+  assert.equal(normal.moduleWidth, 2);
+  assert.equal(normal.width, normal.modules.length * 2 + 40);
+  assert.equal(normal.quietZone, 20);
+  assert.equal(normal.height, 64);
+  const long = getBluetoothBarcodeLayout(`INV-${'1'.repeat(60)}`);
+  assert.equal(long.moduleWidth, 1);
+});
+
 test('ESC/POS raster uses one block through 1600 rows and 512-row bands above it', () => {
   const widthDots = 576;
   const bytesPerRow = 72;
@@ -324,13 +350,24 @@ test('ESC/POS raster uses one block through 1600 rows and 512-row bands above it
   assert.equal([...tall].filter((byte, index, all) => byte === 0x1d && all[index + 1] === 0x76).length, 4);
 });
 
-test('compact clone forces 22px bold monospace text and 96px logo height', () => {
+test('Bluetooth receipt clone uses the requested sans fonts, rows, and barcode setting', () => {
+  const layout = readFileSync(new URL('../src/services/bluetooth-receipt-layout.cjs', import.meta.url), 'utf8');
+  const invoice = readFileSync(new URL('../src/components/pos/invoice-modal.jsx', import.meta.url), 'utf8');
   const source = readFileSync(new URL('../src/services/webBluetoothPrint.js', import.meta.url), 'utf8');
-  assert.match(source, /node\.style\.fontWeight = '700'/);
-  assert.match(source, /Math\.max\(22, fontSize\)/);
-  assert.match(source, /node\.style\.lineHeight = '0\.94'/);
-  assert.match(source, /rule\.style\.borderTop = '2px solid #000000'/);
-  assert.match(source, /logo\.style\.maxHeight = '96px'/);
+  assert.match(layout, /"Inter", "Noto Sans Bengali", Arial, sans-serif/);
+  assert.doesNotMatch(layout, /Courier|monospace/);
+  assert.match(layout, /columnGap: '16px'/);
+  assert.match(layout, /marginBottom: '8px'/);
+  assert.match(layout, /fontSize: '36px'/);
+  assert.match(layout, /if \(printBarcode\)/);
+  assert.match(source, /document\.fonts\.load\(/);
+  assert.match(source, /await document\.fonts\.ready/);
+  assert.match(invoice, /@fontsource\/inter\/600\.css/);
+  assert.match(invoice, /@fontsource\/inter\/700\.css/);
+  assert.match(invoice, /@fontsource\/noto-sans-bengali\/600\.css/);
+  assert.match(invoice, /@fontsource\/noto-sans-bengali\/700\.css/);
+  assert.match(invoice, /Print barcode on receipt/);
+  assert.match(invoice, /buildReceiptEscPosBitmap\(receiptDom,\s*width,\s*settings\)/);
   assert.match(source, /Final canvas height \$\{finalHeight\}px/);
 });
 

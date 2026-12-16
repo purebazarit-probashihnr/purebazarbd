@@ -959,3 +959,8 @@
 	- Files: `frontend/src/components/pos/invoice-modal.jsx`, `frontend/src/components/pos/xprinter-print.css`, `frontend/src/services/webBluetoothPrint.js`, `frontend/src/services/receipt-escpos.cjs`, `frontend/src/services/bluetooth-raster-print.cjs`, and focused receipt tests.
 	- Decisions: Keep `Invoice: <number>` on its own wrapped 20 px bold DOM line directly under the date, preserve it in the Bluetooth clone, and use solid block separators with 10 px margins. Remove Nagad/barcode overlap with 10 px barcode spacing. Every receipt text line uses pure black and 700 weight; the selected Darkness threshold remains the single threshold for the whole receipt canvas.
 	- Validation: Frontend tests pass (125/125); frontend production build passes.
+
+- [x] BT-10 Bluetooth receipt layout redesign
+	- Files: `frontend/src/services/bluetooth-receipt-layout.cjs`, `frontend/src/services/webBluetoothPrint.js`, `frontend/src/components/pos/invoice-modal.jsx`, frontend font dependencies, and focused Bluetooth tests.
+	- Decisions: Render the Bluetooth-only receipt clone with bundled Inter/Noto Sans Bengali fonts, separated item name and quantity/price rows, block separators, 576-dot layout spacing, and centered Code 128 barcode. Barcode printing defaults on and is stored per device; the existing Bluetooth fallback now retains the redesigned clone. USB and on-screen receipt rendering remain unchanged.
+	- Validation: Frontend tests pass (127); backend tests pass (54 suites, 437 tests); frontend production build passes. Browser bounding-box checks confirmed invoice visibility, centered barcode (0 px gap difference), 16 px item row gap, and no separator/text overlaps.

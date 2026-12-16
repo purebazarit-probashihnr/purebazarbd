@@ -1,3 +1,5 @@
+const { buildBluetoothReceiptLayout } = require('./bluetooth-receipt-layout.cjs');
+
 const OPTIONAL_SERVICES = [
   '000018f0-0000-1000-8000-00805f9b34fb',
   '0000ffe0-0000-1000-8000-00805f9b34fb',
@@ -173,6 +175,7 @@ function normalizePrinterSettings(value = {}) {
     chunkSize,
     delayMs,
     darkness,
+    printBarcode: value.printBarcode !== false,
   };
 }
 
@@ -472,6 +475,16 @@ function findVisibleReceiptElement() {
 }
 
 async function waitForReceiptCaptureAssets(element) {
+  const weightsAndSizes = [
+    [600, 20], [600, 22], [600, 24],
+    [700, 18], [700, 20], [700, 22], [700, 24], [700, 32], [700, 36],
+  ];
+  const fontLoads = [];
+  for (const [weight, size] of weightsAndSizes) {
+    fontLoads.push(document.fonts.load(`${weight} ${size}px "Inter"`));
+    fontLoads.push(document.fonts.load(`${weight} ${size}px "Noto Sans Bengali"`));
+  }
+  await Promise.all(fontLoads);
   if (document?.fonts?.ready) await document.fonts.ready;
   const images = Array.from(element.querySelectorAll('img'));
   await Promise.all(images.map(async (image) => {
@@ -527,22 +540,7 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = 
   const source = visible.cloneNode(true);
   let clone = null;
   let wrapper = null;
-  clone = source;
-  clone.querySelectorAll('hr, .receipt-separator').forEach((rule) => {
-    rule.style.border = '0';
-    rule.style.borderTop = '2px solid #000000';
-    rule.style.display = 'block';
-    rule.style.height = '0';
-    rule.style.margin = '10px 0';
-    rule.style.width = '100%';
-  });
-  const barcodeWrap = clone.querySelector('.receipt-barcode-wrap');
-  if (barcodeWrap) {
-    barcodeWrap.style.marginTop = '10px';
-    barcodeWrap.querySelectorAll('div').forEach((node) => {
-      node.style.lineHeight = '1.15';
-    });
-  }
+  clone = buildBluetoothReceiptLayout(source, layout.contentWidth, options.printBarcode !== false);
   wrapper = document.createElement('div');
   clone.style.cssText = [
     'display:block',
@@ -559,36 +557,17 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = 
     'z-index:0',
     'pointer-events:none',
     'background:#ffffff',
+    'box-sizing:border-box',
+    'padding:0 8px',
+    'color:#000000',
+    'font-family:"Inter","Noto Sans Bengali",Arial,sans-serif',
+    'font-size:24px',
+    'font-weight:600',
+    'line-height:1.35',
   ].join(';');
   clone.querySelectorAll('*').forEach((node) => {
     node.style.color = '#000000';
     node.style.opacity = '1';
-    node.style.fontWeight = '700';
-    node.style.fontFamily = 'ui-monospace, "Courier New", monospace';
-    node.style.lineHeight = '0.94';
-    const fontSize = Number.parseFloat(window.getComputedStyle(node).fontSize) || 22;
-    node.style.fontSize = `${Math.max(22, fontSize)}px`;
-    node.style.imageRendering = 'pixelated';
-    if (node.tagName === 'TD' || node.tagName === 'TH') {
-      node.style.padding = '1px';
-    }
-  });
-  clone.style.color = '#000000';
-  clone.style.fontSize = '22px';
-  clone.style.fontWeight = '700';
-  clone.style.fontFamily = 'ui-monospace, "Courier New", monospace';
-  clone.style.lineHeight = '0.94';
-  clone.querySelectorAll('.receipt-invoice').forEach((invoiceLine) => {
-    invoiceLine.style.fontSize = '20px';
-    invoiceLine.style.fontWeight = '700';
-    invoiceLine.style.lineHeight = '1.15';
-    invoiceLine.style.overflowWrap = 'anywhere';
-  });
-  clone.querySelectorAll('.receipt-logo-img').forEach((logo) => {
-    logo.style.maxHeight = '96px';
-    logo.style.height = '96px';
-    logo.style.width = 'auto';
-    logo.style.margin = '0 auto';
   });
   wrapper.className = [
     visible.parentElement?.className || '',
@@ -669,17 +648,17 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = 
     let blackPixelCountBeforeThreshold = countBlackPixels(rgba, widthDots, elementHeight, threshold);
     if (shouldUseReceiptFallback(measuredElementHeight, blackPixelCountBeforeThreshold)) {
       usedFallback = true;
-      await waitForReceiptCaptureAssets(visible);
-      const visibleRect = visible.getBoundingClientRect();
-      if (visibleRect.width <= 0 || visibleRect.height <= 0) {
-        throw new Error('Visible receipt element has zero size.');
+      await waitForReceiptCaptureAssets(clone);
+      const fallbackRect = clone.getBoundingClientRect();
+      if (fallbackRect.width <= 0 || fallbackRect.height <= 0) {
+        throw new Error('Bluetooth receipt clone has zero size.');
       }
-      const fallbackCanvas = await html2canvas(visible, {
+      const fallbackCanvas = await html2canvas(clone, {
         scale: 1,
-        width: visibleRect.width,
-        height: visibleRect.height,
-        windowWidth: Math.ceil(visibleRect.width),
-        windowHeight: Math.ceil(visibleRect.height),
+        width: fallbackRect.width,
+        height: fallbackRect.height,
+        windowWidth: Math.ceil(fallbackRect.width),
+        windowHeight: Math.ceil(fallbackRect.height),
         backgroundColor: '#ffffff',
         foreignObjectRendering: false,
         useCORS: true,
@@ -687,7 +666,7 @@ async function buildReceiptEscPosBitmap(element, paperWidth = '80mm', options = 
         logging: false,
       });
       elementWidth = layout.contentWidth;
-      elementHeight = Math.max(1, Math.ceil(visibleRect.height * (elementWidth / visibleRect.width)));
+      elementHeight = Math.max(1, Math.ceil(fallbackRect.height * (elementWidth / fallbackRect.width)));
       const finalCanvas = document.createElement('canvas');
       finalCanvas.width = widthDots;
       finalCanvas.height = elementHeight;
