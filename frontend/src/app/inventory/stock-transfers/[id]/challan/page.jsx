@@ -25,7 +25,7 @@ function ChallanCopy({ challan, copy, isReprint }) {
     <article className="challan-copy">
       <header className="challan-copy-header">
         <div className="challan-company">
-          <img src="/logo.jpeg?v=2" alt="PureBazar logo" />
+          <img src="/logo.png?v=5" alt="PureBazar logo" />
           <div>
             <h1 className="challan-title">PureBazar</h1>
             <p className="mt-1 text-sm font-semibold">Transfer Challan</p>

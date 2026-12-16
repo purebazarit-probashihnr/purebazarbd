@@ -15,7 +15,7 @@ describe('receipt logo path', () => {
 
     const logoUrl = new URL(scope.PUREBAZAR_RECEIPT_LOGO_PATH, 'https://purebazar.test');
     assert.equal(logoUrl.pathname, '/brand/receipt-logo.png');
-    assert.equal(logoUrl.search, '?v=2');
+    assert.equal(logoUrl.search, '?v=3');
     assert.ok(existsSync(resolve(publicDir, logoUrl.pathname.slice(1))), `${logoUrl.pathname} is missing from frontend/public`);
   });
 });

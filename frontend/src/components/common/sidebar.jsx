@@ -60,11 +60,12 @@ export default function Sidebar({ open, onClose, posLocked = false, offline = fa
         <div className="sidebar-brand">
           <Link href={posLocked || offline ? '/orders/pos' : '/dashboard'} className="brand-link" onClick={onClose}>
             <img
-              src="/logo.jpeg?v=2"
-              alt="PureBazar Logo"
-              className="brand-logo-img"
-              style={{ height: "46px", width: "auto", objectFit: "contain" }}
+              src="/icon-192.png?v=5"
+              alt=""
+              aria-hidden="true"
+              className="brand-emblem"
             />
+            <span className="brand-name">PureBazar</span>
           </Link>
           <button
             className="icon-button sidebar-close"

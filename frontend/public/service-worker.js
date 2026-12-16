@@ -1,7 +1,7 @@
 importScripts('/receipt-logo-path.js');
 importScripts('/offline-navigation.js');
 
-const CACHE_NAME = 'purebazar-pos-v4';
+const CACHE_NAME = 'purebazar-pos-v5';
 const POS_URL = '/orders/pos';
 const PROFILE_CACHE = 'purebazar-offline-profile-v1';
 const PROFILE_KEY = '/__purebazar_offline_profile__';
@@ -15,7 +15,8 @@ self.addEventListener('install', (event) => {
     await cache.put(POS_URL, response);
     await cache.add('/receipt-logo-path.js');
     await cache.add(self.PUREBAZAR_RECEIPT_LOGO_PATH);
-    await cache.add('/logo.jpeg?v=2');
+    await cache.add('/logo.png?v=5');
+    await cache.add('/icon-192.png?v=5');
     const assets = [...html.matchAll(/(?:src|href)="([^"]*\/_next\/static\/[^"]+)"/g)]
       .map((match) => new URL(match[1], self.location.origin).href)
       .filter((asset, index, list) => list.indexOf(asset) === index);

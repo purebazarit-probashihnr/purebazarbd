@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
 
 const require = createRequire(import.meta.url);
 const { buildReceiptEscPos } = require('../src/services/receipt-escpos.cjs');
@@ -58,6 +59,104 @@ test('receipt logo uses fetched data URLs and identifies logo load failures', ()
   assert.match(logoSource, /readAsDataURL\(blob\)/);
   assert.match(invoice, /logoError/);
   assert.match(invoice, /receipt-logo-error/);
+});
+
+test('receipt logo rasterization composites transparent pixels onto white', () => {
+  const logoSource = readFileSync(new URL('../src/services/receipt-logo.js', import.meta.url), 'utf8');
+  const start = logoSource.indexOf('function cropAndThreshold(');
+  const end = logoSource.indexOf('export async function prepareReceiptLogo');
+  assert.ok(start >= 0 && end > start, 'receipt rasterizer function is present');
+
+  function makeCanvas(width, height) {
+    const canvas = { pixels: new Uint8ClampedArray(width * height * 4) };
+    let canvasWidth = width;
+    let canvasHeight = height;
+    Object.defineProperties(canvas, {
+      width: {
+        get: () => canvasWidth,
+        set: (value) => {
+          canvasWidth = value;
+          canvas.pixels = new Uint8ClampedArray(canvasWidth * canvasHeight * 4);
+        },
+      },
+      height: {
+        get: () => canvasHeight,
+        set: (value) => {
+          canvasHeight = value;
+          canvas.pixels = new Uint8ClampedArray(canvasWidth * canvasHeight * 4);
+        },
+      },
+    });
+    canvas.getContext = () => ({
+      fillStyle: '#000',
+      fillRect(x, y, rectWidth, rectHeight) {
+        const color = this.fillStyle === '#fff' ? 255 : 0;
+        for (let row = y; row < y + rectHeight; row += 1) {
+          for (let column = x; column < x + rectWidth; column += 1) {
+            const offset = (row * canvas.width + column) * 4;
+            canvas.pixels.set([color, color, color, 255], offset);
+          }
+        }
+      },
+      drawImage(image, ...args) {
+        const [sourceX, sourceY, sourceWidth, sourceHeight, targetX, targetY, targetWidth, targetHeight] = args.length === 8
+          ? args
+          : [0, 0, image.width, image.height, args[0], args[1], image.width, image.height];
+        for (let y = 0; y < targetHeight; y += 1) {
+          for (let x = 0; x < targetWidth; x += 1) {
+            const inputX = Math.floor(sourceX + ((x + 0.5) * sourceWidth) / targetWidth);
+            const inputY = Math.floor(sourceY + ((y + 0.5) * sourceHeight) / targetHeight);
+            const inputOffset = (inputY * image.width + inputX) * 4;
+            const outputOffset = ((targetY + y) * canvas.width + targetX + x) * 4;
+            const alpha = image.pixels[inputOffset + 3] / 255;
+            const destinationAlpha = canvas.pixels[outputOffset + 3] / 255;
+            const outputAlpha = alpha + destinationAlpha * (1 - alpha);
+            for (let channel = 0; channel < 3; channel += 1) {
+              canvas.pixels[outputOffset + channel] = outputAlpha === 0 ? 0 : Math.round(
+                (image.pixels[inputOffset + channel] * alpha
+                  + canvas.pixels[outputOffset + channel] * destinationAlpha * (1 - alpha))
+                  / outputAlpha,
+              );
+            }
+            canvas.pixels[outputOffset + 3] = Math.round(outputAlpha * 255);
+          }
+        }
+      },
+      getImageData() {
+        return { data: canvas.pixels };
+      },
+      putImageData(imageData) {
+        canvas.pixels.set(imageData.data);
+      },
+    });
+    canvas.toDataURL = () => 'data:image/png;base64,test';
+    return canvas;
+  }
+
+  const source = {
+    width: 3,
+    height: 1,
+    pixels: new Uint8ClampedArray([
+      0, 0, 0, 255,
+      0, 0, 0, 0,
+      0, 0, 0, 255,
+    ]),
+  };
+  const inputCanvas = makeCanvas(source.width, source.height);
+  inputCanvas.sourceImage = source;
+  const sandbox = { document: { createElement: () => makeCanvas(1, 1) } };
+  runInNewContext(
+    `${logoSource.slice(start, end)}\nglobalThis.rasterize = cropAndThreshold;`,
+    sandbox,
+  );
+  const rasterize = sandbox.rasterize;
+  const result = rasterize(inputCanvas, source.width, source.height, 3);
+
+  assert.deepEqual(Array.from(result.rgba), [
+    0, 0, 0, 255,
+    255, 255, 255, 255,
+    0, 0, 0, 255,
+  ]);
 });
 
 test('receipt modal renders one primary Print button and keeps only printer settings under details', () => {

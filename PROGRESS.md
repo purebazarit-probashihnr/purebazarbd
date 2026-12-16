@@ -996,3 +996,7 @@
 	- Files: Emblem-only favicon generator and PNG/ICO assets, root metadata icons, service-worker cache version, and favicon asset test.
 	- Decisions: Crop only the first connected logo artwork region and fit it inside a transparent square with 5% margins; keep main and receipt logo usage unchanged. No PWA manifest exists.
 	- Validation: Frontend asset tests, full backend Jest suite, and frontend production build pass; generated image bounds and file sizes inspected.
+- [x] BT-18 Transparent website logo backgrounds
+	- Files: Login/sidebar branding, transfer-challan logo URL, app icon cache versions, receipt logo URL, and focused favicon/receipt raster tests.
+	- Decisions: The main and receipt PNGs already have transparent backgrounds; use the existing transparent emblem icon with readable HTML PureBazar text on dark login/sidebar areas, and retain the full transparent logo on the white challan. Receipt rasterization composites transparent pixels onto white; receipt and label layouts/polarity are unchanged.
+	- Validation: Frontend tests pass (145/145); all backend Jest tests pass (54 suites, 437 tests); frontend production build passes. No image files were created and no migration was run.

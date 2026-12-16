@@ -29,14 +29,12 @@ export default function LoginPage() {
     <main className="login-screen">
       <aside className="login-brand-panel">
         <a className="login-brand" href="/login" aria-label="PureBazar home">
-          <span className="">
-            <img
-              src="/logo.jpeg?v=2"
-              alt="PureBazar Logo"
-              className="brand-logo-img"
-              style={{ height: "46px", width: "auto", objectFit: "contain" }}
-            />
-          </span>
+          <img
+            src="/icon-192.png?v=5"
+            alt=""
+            aria-hidden="true"
+            className="brand-emblem"
+          />
           <span>
             <T>{"PureBazar"}</T>
           </span>
@@ -64,18 +62,12 @@ export default function LoginPage() {
       <section className="login-form-panel" aria-labelledby="login-title">
         <div className="login-form-wrap">
           <div className="login-mobile-brand">
-              <span className="">
-                <img
-                  src="/logo.jpeg?v=2"
-                  alt="PureBazar Logo"
-                  className="brand-logo-img"
-                  style={{
-                    height: "46px",
-                    width: "auto",
-                    objectFit: "contain",
-                  }}
-                />
-              </span>
+            <img
+              src="/icon-192.png?v=5"
+              alt=""
+              aria-hidden="true"
+              className="brand-emblem"
+            />
             PureBazar
           </div>
           <div className="login-heading">

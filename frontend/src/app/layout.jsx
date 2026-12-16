@@ -13,12 +13,12 @@ export const metadata = {
   description: 'Offline inventory and POS',
   icons: {
     icon: [
-      { url: '/favicon-32.png?v=4', sizes: '32x32', type: 'image/png' },
-      { url: '/favicon-48.png?v=4', sizes: '48x48', type: 'image/png' },
-      { url: '/favicon.ico?v=4', sizes: '16x16 32x32 48x48', type: 'image/x-icon' },
+      { url: '/favicon-32.png?v=5', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon-48.png?v=5', sizes: '48x48', type: 'image/png' },
+      { url: '/favicon.ico?v=5', sizes: '16x16 32x32 48x48', type: 'image/x-icon' },
     ],
-    shortcut: '/favicon.ico?v=4',
-    apple: { url: '/apple-touch-icon.png?v=4', sizes: '180x180', type: 'image/png' },
+    shortcut: '/favicon.ico?v=5',
+    apple: { url: '/apple-touch-icon.png?v=5', sizes: '180x180', type: 'image/png' },
   },
 };
 

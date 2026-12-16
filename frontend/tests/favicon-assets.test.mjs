@@ -37,14 +37,14 @@ describe('favicon assets', () => {
     );
   });
 
-  it('references the dedicated icon assets with cache version 4', () => {
+  it('references the dedicated icon assets with cache version 5', () => {
     for (const filename of [
       'favicon-32.png',
       'favicon-48.png',
       'favicon.ico',
       'apple-touch-icon.png',
     ]) {
-      assert.ok(layout.includes(`/${filename}?v=4`), `layout does not reference ${filename}?v=4`);
+      assert.ok(layout.includes(`/${filename}?v=5`), `layout does not reference ${filename}?v=5`);
     }
   });
 });

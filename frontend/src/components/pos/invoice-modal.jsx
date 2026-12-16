@@ -30,7 +30,7 @@ function ReceiptLogo() {
 
   useEffect(() => {
     let active = true;
-    const brandSource = window.PUREBAZAR_RECEIPT_LOGO_PATH || '/brand/receipt-logo.png?v=2';
+    const brandSource = window.PUREBAZAR_RECEIPT_LOGO_PATH || '/brand/receipt-logo.png?v=3';
     const sources = [brandSource];
     (async () => {
       const failures = [];
